@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VMDocSpace</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B6E8A">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600&family=Literata:opsz,wght@7..72,400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+</head>
+<body>
+<main id="home">
+  <header class="hh"><div><h1>VMDocSpace</h1><p data-i="tag"></p></div><button class="ib" id="setBtn" data-ic="set" data-ia="settings"></button></header>
+  <div class="acts"><button class="pri" id="openBtn" data-i="open"></button><button class="sec" id="sampleBtn" data-i="sample"></button></div>
+  <section><h2 data-i="favs"></h2><ul id="favL" class="fl"></ul></section>
+  <section><h2 data-i="recents"></h2><ul id="recL" class="fl"></ul></section>
+</main>
+<main id="reader" hidden>
+  <div class="bar">
+    <button class="ib" id="backBtn" data-ic="back" data-ia="back"></button>
+    <span class="fn" id="fname"></span>
+    <button class="ib" id="favBtn" data-ic="star" data-ia="star"></button>
+    <button class="ib" id="srchBtn" data-ic="search" data-ia="search"></button>
+    <button class="ib" id="tocBtn" data-ic="list" data-ia="toc"></button>
+    <button class="ib" id="smBtn" data-ia="smaller">A−</button>
+    <button class="ib" id="bgBtn" data-ia="bigger">A+</button>
+    <button class="ib" id="readBtn" data-ic="book" data-ia="read"></button>
+  </div>
+  <div class="sbar" id="sbar" hidden>
+    <input id="q" type="search" data-iph="search" data-ia="search">
+    <span id="cnt" aria-live="polite">0</span>
+    <button class="ib" id="prevBtn" data-ic="up" data-ia="prev"></button>
+    <button class="ib" id="nextBtn" data-ic="down" data-ia="next"></button>
+    <button class="ib" id="sxBtn" data-ic="x" data-ia="close"></button>
+  </div>
+  <div class="resume" id="resume" hidden><span data-i="resume"></span><button id="resBtn" data-i="cont"></button></div>
+  <article class="md" id="doc"></article>
+  <div class="pgbar" id="pgbar" hidden><input id="pgn" type="number" min="1" aria-label="Page"><span id="pgt"></span></div>
+  <button class="pri float" id="exitRead" data-i="exitRead" hidden></button>
+</main>
+<aside class="drawer" id="toc" hidden>
+  <div class="dh"><b data-i="toc"></b><button class="ib" id="tocX" data-ic="x" data-ia="close"></button></div>
+  <nav id="tocL"></nav>
+</aside>
+<div class="sheet" id="sheet" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="shT">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b id="shT" data-i="settings"></b><button class="ib" id="shX" data-ic="x" data-ia="close"></button></div>
+    <label for="lang" data-i="lang"></label>
+    <select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option></select>
+    <label for="theme" data-i="theme"></label>
+    <select id="theme"><option value="sys" data-i="sys"></option><option value="light" data-i="light"></option><option value="dark" data-i="dark"></option></select>
+    <label for="fsr" data-i="fs"></label>
+    <input id="fsr" type="range" min="14" max="28" step="1">
+    <small data-i="priv"></small>
+  </div>
+</div>
+<input id="file" type="file" multiple accept=".md,.markdown,.mdown,.txt,.pdf,.json,.csv,.tsv,.html,.htm,.xml,.css,.js,.ts,.py,.c,.h,.cpp,.java,.sql,.sh,.php,.yaml,.yml,.log,.docx,.xlsx,.xls,.pptx,.jpg,.jpeg,.png,.webp,.gif,.svg,.bmp" hidden>
+<div id="toast" role="status"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

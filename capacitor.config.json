@@ -1,0 +1,6 @@
+{
+  "appId": "com.vmdocspace.app",
+  "appName": "VMDocSpace",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}

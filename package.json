@@ -1,0 +1,30 @@
+{
+  "name": "vmdocspace",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "VMDocSpace - view-only all-in-one file viewer (PDF, Markdown, Word, Excel, PowerPoint, code, CSV, JSON, images)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "android:add": "npx cap add android",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "dompurify": "3.0.6",
+    "highlight.js": "11.9.0",
+    "jszip": "3.10.1",
+    "mammoth": "1.6.0",
+    "marked": "4.3.0",
+    "pdfjs-dist": "3.11.174",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "vite": "^5.4.0"
+  }
+}
