@@ -4,7 +4,10 @@ import {t} from "./i18n.js";
 // Contents drawer: a collapsible tree. Items are {level,text,go,el?}.
 let items=[],closed=new Set(),rows=[];
 export function setOutline(list){items=list;closed=new Set();draw()}
-export function buildToc(){setOutline(st.heads.map(h=>({level:+h.tagName[1],text:h.textContent,el:h,go:()=>h.scrollIntoView()})))}
+export function buildToc(){
+  const hs=[...$("doc").querySelectorAll("h1,h2,h3,h4,h5,h6")];
+  setOutline(hs.map(h=>({level:+h.tagName[1],text:h.textContent,el:h,go:()=>h.scrollIntoView()})));
+}
 const hasKids=i=>i+1<items.length&&items[i+1].level>items[i].level;
 function draw(){
   const nav=$("tocL");nav.innerHTML="";rows=[];

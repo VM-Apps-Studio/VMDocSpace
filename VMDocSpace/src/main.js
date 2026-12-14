@@ -20,8 +20,9 @@ import {createEditor} from "./editor/editor.js";
 import * as C from "./editor/commands.js";
 import {saveText,mimeFor} from "./save.js";
 import {showFolders} from "./folders.js";
+import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.6.0";
+const VERSION="0.7.0";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -146,7 +147,7 @@ function newFile(){show({id:"new-"+Date.now(),name:"untitled.md",size:0,text:"",
 function enterFocus(){document.body.classList.add("focus");document.body.classList.remove("showbar");$("exitRead").hidden=false;$("toc").hidden=true;setImmersive(true)}
 function leaveFocus(){const was=document.body.classList.contains("focus");document.body.classList.remove("focus","showbar");$("exitRead").hidden=true;if(was)setImmersive(false)}
 function show(rec,opts={}){
-  cleanupEditor();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
+  cleanupEditor();resetTz();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
   $("fname").textContent=rec.name;updDirty();render();renderTopBar();
   const k=kind(),c=CAPS[k]||{};
   if(c.edit&&(opts.edit||S.openEdit))startEdit();else if(S.full&&(k==="md"||k==="txt"))enterFocus();
@@ -271,7 +272,13 @@ function showInfo(){
 function openToc(){
   if($("toc").hidden){
     if(mode==="edit"&&ed){syncText();setOutline(C.outlineFromText(st.cur.text).map(o=>({level:o.level,text:o.text,go:()=>ed.select(o.pos,o.pos,true)})))}
-    else buildToc();
+    else{
+      buildToc();
+      if(!$("tocL").querySelector(".tl")&&st.cur&&st.cur.text){
+        const o=C.outlineFromText(st.cur.text),len=Math.max(1,st.cur.text.length);
+        if(o.length)setOutline(o.map(x=>({level:x.level,text:x.text,go:()=>window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*x.pos/len)})));
+      }
+    }
     $("toc").hidden=false;spy();
   }else $("toc").hidden=true;
 }
@@ -351,6 +358,8 @@ $("exitRead").onclick=leaveFocus;
 $("doc").addEventListener("click",e=>{if(document.body.classList.contains("focus")&&!e.target.closest("a,button,summary,input,select"))document.body.classList.toggle("showbar")});
 $("resBtn").onclick=()=>{window.scrollTo(0,st.cur.pos);$("resume").hidden=true};
 $("pgn").onchange=e=>{if(st.pdf)jump(Math.max(1,Math.min(st.pdf.numPages,+e.target.value||1)))};
+addEventListener("click",e=>{if(!$("toc").hidden&&!e.target.closest("#toc,#bToc"))$("toc").hidden=true});
+initPinch({isEdit:()=>mode==="edit",commit:(k,v)=>setS(k,v)});
 addEventListener("keydown",e=>{if(e.key==="Escape"){$("toc").hidden=true;closeSheet();if(document.body.classList.contains("focus"))leaveFocus()}});
 addEventListener("scroll",()=>{
   if(!st.cur||mode==="edit")return;spy();if(st.pdf)pgSpy();clearTimeout(pt);
