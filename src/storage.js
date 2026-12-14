@@ -5,3 +5,4 @@ export const dbAll=()=>tx("readonly",s=>s.getAll());
 export const dbGet=id=>tx("readonly",s=>s.get(id));
 export const dbPut=o=>tx("readwrite",s=>s.put(o));
 export const dbDel=id=>tx("readwrite",s=>s.delete(id));
+export const dbClear=()=>tx("readwrite",s=>s.clear());

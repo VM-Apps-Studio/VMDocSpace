@@ -1,0 +1,96 @@
+// Run after `npx cap add android`. Adds "Open with" / "Share" support, the native file plugin,
+// full-screen reading control and the app icon to the generated Android project.
+// Safe to run more than once.
+import fs from "fs";
+import path from "path";
+
+const root = process.cwd();
+const android = path.join(root, "android");
+if (!fs.existsSync(android)) {
+  console.error("android/ folder not found. Run `npx cap add android` first.");
+  process.exit(1);
+}
+const cfg = JSON.parse(fs.readFileSync(path.join(root, "capacitor.config.json"), "utf8"));
+const pkg = cfg.appId;
+
+// 1. Java sources
+const javaDir = path.join(android, "app/src/main/java", ...pkg.split("."));
+fs.mkdirSync(javaDir, { recursive: true });
+for (const f of ["MainActivity.java", "FileIntentPlugin.java"]) {
+  const src = fs.readFileSync(path.join(root, "android-native", f), "utf8").replaceAll("__PACKAGE__", pkg);
+  fs.writeFileSync(path.join(javaDir, f), src);
+}
+
+// 2. Manifest: intent filters for "Open with" and "Share"
+const manPath = path.join(android, "app/src/main/AndroidManifest.xml");
+let man = fs.readFileSync(manPath, "utf8");
+const MARK = "<!-- VMDocSpace file filters -->";
+if (!man.includes(MARK)) {
+  const mimes = [
+    "application/pdf", "text/markdown", "text/x-markdown", "text/plain", "text/csv", "text/comma-separated-values",
+    "text/tab-separated-values", "application/json", "text/html", "text/xml", "application/xml", "text/css",
+    "text/javascript", "application/javascript", "application/x-javascript", "text/x-python", "text/x-sql",
+    "application/x-yaml", "text/yaml", "text/x-yaml", "application/x-sh",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.ms-excel",
+    "image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/bmp",
+  ];
+  const exts = ["md", "markdown", "mdown", "txt", "csv", "tsv", "json", "yaml", "yml", "log", "docx", "xlsx", "xls", "pptx", "pdf"];
+  const mimeData = mimes.map((m) => `            <data android:mimeType="${m}" />`).join("\n");
+  const pathData = exts
+    .flatMap((e) => [0, 1, 2, 3].map((n) => `            <data android:pathPattern="${".*\\\\.".repeat(n)}.*\\\\.${e}" />`))
+    .join("\n");
+  const block = `
+        ${MARK}
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="content" />
+            <data android:scheme="file" />
+${mimeData}
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="content" />
+            <data android:scheme="file" />
+            <data android:host="*" />
+            <data android:mimeType="*/*" />
+${pathData}
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <action android:name="android.intent.action.SEND_MULTIPLE" />
+            <category android:name="android.intent.category.DEFAULT" />
+${mimeData}
+        </intent-filter>
+`;
+  const i = man.indexOf("</activity>");
+  if (i < 0) throw new Error("Could not find </activity> in AndroidManifest.xml");
+  man = man.slice(0, i) + block + "        " + man.slice(i);
+}
+if (!/android:launchMode=/.test(man)) {
+  man = man.replace(/(<activity\b)/, '$1 android:launchMode="singleTask"');
+}
+if (!/android:windowSoftInputMode=/.test(man)) {
+  man = man.replace(/(<activity\b)/, '$1 android:windowSoftInputMode="adjustResize"');
+}
+fs.writeFileSync(manPath, man);
+
+// 3. App icon (adaptive icon + legacy icons)
+const resSrc = path.join(root, "android-res");
+const resDst = path.join(android, "app/src/main/res");
+const copyDir = (a, b) => {
+  fs.mkdirSync(b, { recursive: true });
+  for (const e of fs.readdirSync(a, { withFileTypes: true })) {
+    const s = path.join(a, e.name), d = path.join(b, e.name);
+    if (e.isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d);
+  }
+};
+if (fs.existsSync(resSrc)) copyDir(resSrc, resDst);
+
+console.log("VMDocSpace Android patch applied for package " + pkg);

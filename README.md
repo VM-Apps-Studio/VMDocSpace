@@ -2,10 +2,16 @@
 
 A view-only, all-in-one file viewer for phones and desktops. No editing mode, no login, no upload: files are opened and processed on the device.
 
-**Opens (version 0.3, stages 1 to 3):** Markdown (styled, code blocks with a copy button, table of contents, in-file search), PDF, TXT, code files (HTML, CSS, JS, TS, Python, C, C++, Java, SQL, SH, PHP, XML, YAML, LOG), CSV/TSV, JSON (tree and raw), images (JPG, PNG, WebP, GIF, SVG, BMP), Word (DOCX), Excel (XLSX/XLS), PowerPoint (PPTX).
-**Also:** favorites, recent files (saved copies in IndexedDB), reading position, reading mode, font size, light/dark theme, English (default) and Hindi interface.
+**Opens (version 0.6):** Markdown (styled, code blocks with a copy button, table of contents, in-file search), PDF, TXT, code files (HTML, CSS, JS, TS, Python, C, C++, Java, SQL, SH, PHP, XML, YAML, LOG), CSV/TSV, JSON (tree and raw), images (JPG, PNG, WebP, GIF, SVG, BMP), Word (DOCX), Excel (XLSX/XLS), PowerPoint (PPTX).
+**Also:** app-style interface (bottom navigation, cards, bottom sheets), Settings with theme (System, Light, Dark, AMOLED), language (English default, Hindi), reading font presets (Classic, Book, Modern; Noto Sans/Serif Devanagari bundled offline), separate reading and code text sizes, line numbers, wrap long code lines, full-screen reading, storage info, clear saved files, erase all data, open source licenses. Favorites, recent files (saved copies in IndexedDB) and reading position.
 
-**Not built yet (stage 4):** ZIP viewing, folder browsing, file-name search and type filter, backup/restore, "Open with" / share target, "Erase all data" button.
+**Android only:** VMDocSpace appears in the "Open with" list and in the Share menu for PDF, Markdown, text, Word, Excel, PowerPoint, CSV, JSON, code files and images (native code in `android-native/`, applied automatically by `scripts/patch-android.mjs`). Full-screen reading also hides the Android status and navigation bars (swipe from the edge to bring them back). The app icon is generated from `android-res/`.
+
+**Editing (Markdown and text files):** switch between reading and editing with the pencil / book button. The editor is CodeMirror 6 (line numbers, Markdown colours, wrap, undo/redo, find) with a formatting bar above the keyboard (bold, italic, heading, strikethrough, bullet / numbered / task lists, link, code, quote, table, divider, indent, outdent, undo, redo) and a collapsible contents tree. Unsaved changes are kept as a draft and offered back the next time the file is opened. If typing misbehaves (for example with a Hindi keyboard), turn on Settings > Editing > "Use simple editor".
+
+**Saving:** Save writes back to the same file when Android allows it (files opened with the app's own "Open file" button). Otherwise it asks where to save. "Save a copy" and "Save to a folder" are in the three-dot menu. "My folders" (Android only) lets you pick a folder once, then browse it, open files from it and save into it. In a normal browser, Save downloads a copy. Export PDF uses the Android print dialog (choose "Save as PDF") or the browser print dialog.
+
+**Not built yet:** simple editing of Word, Excel and PowerPoint files, ZIP viewing, file-name search and type filter, backup/restore.
 
 ## Project layout
 
@@ -19,7 +25,14 @@ src/storage.js          IndexedDB (saved copies, favorites, positions)
 src/kinds.js            file type detection
 src/toc.js, search.js   contents panel, in-file search
 src/sample.js           built-in demo Markdown
+src/native.js           bridge to the Android plugin (does nothing on the web)
+src/editor/             editor (CodeMirror and simple text box) and formatting commands
+src/toolbar.js, caps.js top bar built per mode and file type
+src/save.js, folders.js saving and the My folders browser
 src/viewers/            markdown, code/csv/json, image, pdf, office
+android-native/         Java: MainActivity and FileIntentPlugin (Open with, Share, full screen)
+android-res/            app icon files for Android
+scripts/patch-android.mjs  adds the above to the generated android/ project
 src/styles/main.css     all styling (light and dark tokens)
 public/                 manifest, service worker, icons
 .github/workflows/      pages.yml (web) and android.yml (APK)
@@ -45,13 +58,19 @@ npm run dev
 2. When it finishes, open the run and download the artifact **VMDocSpace-debug-apk**.
 3. Unzip it, copy `app-debug.apk` to the phone, allow install from the file manager or browser, and install.
 
-This is a debug-signed APK for personal use. For the Play Store you need a release build signed with your own key (keep the key file and password private, never commit them, and never lose them, because updates need the same key). The app icon is Capacitor's default until you replace it (for example with `@capacitor/assets`).
+This is a debug-signed APK for personal use. For the Play Store you need a release build signed with your own key (keep the key file and password private, never commit them, and never lose them, because updates need the same key). 
 
-To build locally instead: `npm run android:add`, then `npm run android:sync`, then `npm run android:open` (needs Android Studio, JDK 17).
+To build locally instead: `npm run android:add`, then `npm run android:sync` (this also applies the patch), then `npm run android:open` (needs Android Studio, JDK 17).
+
+### Testing "Open with"
+
+1. Install the APK, then in a file manager tap a PDF, a `.md` file or a Word file and choose VMDocSpace (use "Just once" first).
+2. Or open any file, tap Share, and pick VMDocSpace.
+3. If the app does not appear for some file, tell me the file manager you used and the file type. Known limits: some file managers send `.md` files with an unusual type and only the file-name rules help (lower-case extensions only, such as `.md`, not `.MD`); Android 10 and later may refuse direct `file://` paths, content links work.
 
 ## Notes and limits
 
-- Fonts load from Google Fonts when online and fall back to system fonts offline.
+- Fonts are bundled through @fontsource packages, so they also work offline.
 - Word, Excel and PowerPoint are shown best-effort: layout, fonts, charts, animations and macros are not reproduced.
 - PDF search lists matching pages (no text highlight yet); no outline panel.
-- This project was assembled without running `npm install` or a build in the authoring environment, so the first build is the first real test. If a step fails, copy the error message and fix from there.
+- The editor, toolbar, save, outline and settings were run in a headless browser with the simple editor; CodeMirror and every Android-only feature (file picker, save dialog, My folders, PDF print) were not run. The Java code was compile-checked only against simplified stand-ins for the Android and Capacitor APIs, never on a real device. This project was assembled without running `npm install` or a build in the authoring environment, so the first build is the first real test. If a step fails, copy the error message and fix from there.

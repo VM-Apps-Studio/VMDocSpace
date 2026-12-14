@@ -18,6 +18,7 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: '[ -d android ] || npx cap add android'
+      - run: node scripts/patch-android.mjs
       - run: npx cap sync android
       - run: chmod +x android/gradlew
       - run: ./gradlew assembleDebug

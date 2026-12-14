@@ -1,13 +1,17 @@
 import hljs from "highlight.js/lib/common";
-import {st} from "../state.js";
+import {S,st} from "../state.js";
 import {esc,extOf,copyBtn,tbtn,toast} from "../utils.js";
 import {t} from "../i18n.js";
 import {CODE} from "../kinds.js";
-export function codeBlock(doc,raw,lang,label){
+export function codeBlock(doc,raw,lang,label,gutter=true){
   const w=document.createElement("div");w.className="cb";const hd=document.createElement("div");hd.className="cbh";
   const lb=document.createElement("span");lb.textContent=label;const pre=document.createElement("pre"),code=document.createElement("code");
   if(lang&&raw.length<300000&&hljs.getLanguage(lang)){try{code.innerHTML=hljs.highlight(raw,{language:lang,ignoreIllegals:true}).value}catch(e){code.textContent=raw}}else code.textContent=raw;
-  pre.append(code);hd.append(lb,copyBtn(raw,t("copyAll")));w.append(hd,pre);doc.append(w);return w}
+  pre.append(code);hd.append(lb,copyBtn(raw,t("copyAll")));
+  if(S.wrap)w.classList.add("wrap");
+  const body=document.createElement("div");body.className="cbb";
+  if(gutter&&S.ln&&!S.wrap){const g=document.createElement("pre");g.className="gut";g.setAttribute("aria-hidden","true");g.textContent=Array.from({length:raw.replace(/\n$/,"").split("\n").length},(_,i)=>i+1).join("\n");body.append(g)}
+  body.append(pre);w.append(hd,body);doc.append(w);return w}
 export function renderTxt(doc){doc.innerHTML='<pre class="plain"></pre>';doc.firstChild.textContent=st.cur.text}
 export function renderCode(doc){
   const ext=extOf(st.cur.name);doc.className="md wide";const w=codeBlock(doc,st.cur.text,CODE[ext],ext);
