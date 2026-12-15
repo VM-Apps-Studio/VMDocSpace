@@ -150,3 +150,18 @@ body.editing #doc,body.editing .resume,body.editing .pgbar,body.editing .exitRea
 }
 /* keep eight toolbar buttons inside a narrow phone screen */
 .bar{gap:0;padding-left:4px;padding-right:4px}.bar .ib{min-width:42px;padding:0}
+
+/* outline drawer opens from the left; pinch zoom support */
+.drawer{left:0;right:auto;box-shadow:8px 0 24px rgba(0,0,0,.25);animation:inl .2s ease}
+@keyframes inl{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
+#reader{touch-action:pan-x pan-y}
+.md .tw table{font-size:calc(.9em*var(--tz,1))}.sl{font-size:calc(1em*var(--tz,1))}
+
+/* Word / Excel / PowerPoint editing */
+.oe{height:100%;overflow:auto;padding:12px 14px 40vh}
+.oenote{background:var(--accc);color:var(--acc);border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+.ob{display:flex;align-items:flex-start;gap:2px;margin-bottom:6px}
+.ob textarea{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surf);font:400 var(--efs)/1.5 var(--rd);color:var(--ink);resize:none;min-height:44px;overflow:hidden}
+.ob .ib{flex:none;min-width:40px;height:44px}
+.oe table{border-collapse:collapse}.oe td{border:1px solid var(--line);min-width:72px;padding:6px 8px;outline:none;white-space:pre-wrap;background:var(--surf)}.oe td:focus{outline:2px solid var(--acc)}
+.oe .tw{max-height:72vh}.oe .vt{flex-wrap:wrap}

@@ -313,6 +313,20 @@ public class FileIntentPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void writeBase64(PluginCall call) {
+        String uri = call.getString("uri");
+        String data = call.getString("data");
+        if (uri == null || data == null) { call.reject("bad arguments"); return; }
+        try (OutputStream os = getContext().getContentResolver().openOutputStream(Uri.parse(uri), "wt")) {
+            if (os == null) throw new IOException("no stream");
+            os.write(Base64.decode(data, Base64.DEFAULT));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("write failed");
+        }
+    }
+
+    @PluginMethod
     public void pickFolder(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);

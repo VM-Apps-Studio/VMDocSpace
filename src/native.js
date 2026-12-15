@@ -38,3 +38,4 @@ export const pickFolder=()=>FileIntent.pickFolder();
 export const listFolder=(uri,docId)=>FileIntent.listFolder({uri,docId});
 export const createInFolder=(uri,docId,name,mime)=>FileIntent.createInFolder({uri,docId,name,mime});
 export const printPdf=title=>FileIntent.printPdf({title});
+export const writeBase64=(uri,data)=>FileIntent.writeBase64({uri,data});

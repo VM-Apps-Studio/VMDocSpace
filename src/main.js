@@ -18,10 +18,12 @@ import {openSheet,closeSheet,ask,ask3,mkBtn} from "./ui.js";
 import {renderBar} from "./toolbar.js";
 import {createEditor} from "./editor/editor.js";
 import * as C from "./editor/commands.js";
-import {saveText,mimeFor} from "./save.js";
+import {saveText,saveBinary,mimeFor} from "./save.js";
+import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
+import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.6.0";
+const VERSION="0.8.0";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -36,13 +38,13 @@ const FB=[
   {k:"fIn",icon:"indent",fn:e=>C.indent(e,1)},{k:"fOut",icon:"outdent",fn:e=>C.indent(e,-1)},
   {k:"undo",icon:"undo",fn:e=>e.undo()},{k:"redo",icon:"redo",fn:e=>e.redo()}
 ];
-let pt,dt,tab="home",mode="read",ed=null,eh={q:"",pos:[],i:0};
+let pt,dt,tab="home",mode="read",ed=null,oed=null,eh={q:"",pos:[],i:0};
 loadSettings();
 
 /* ---------- helpers ---------- */
 const isTextKind=k=>TEXT_KINDS.includes(k);
-const isDirty=()=>!!st.cur&&st.cur.saved!==undefined&&st.cur.text!==st.cur.saved;
-const toDb=r=>{const o={...r};if(r.saved!==undefined){o.text=r.saved;if(r.text!==r.saved)o.draft=r.text;else delete o.draft;delete o.saved}return o};
+const isDirty=()=>!!st.cur&&(!!st.cur.officeDirty||(st.cur.saved!==undefined&&st.cur.text!==st.cur.saved));
+const toDb=r=>{const o={...r};delete o.officeDirty;if(r.saved!==undefined){o.text=r.saved;if(r.text!==r.saved)o.draft=r.text;else delete o.draft;delete o.saved}return o};
 function persist(){
   const r=st.cur;if(!r)return;
   if(r.id.startsWith("new-")&&!r.uri&&!r.text)return;
@@ -146,7 +148,7 @@ function newFile(){show({id:"new-"+Date.now(),name:"untitled.md",size:0,text:"",
 function enterFocus(){document.body.classList.add("focus");document.body.classList.remove("showbar");$("exitRead").hidden=false;$("toc").hidden=true;setImmersive(true)}
 function leaveFocus(){const was=document.body.classList.contains("focus");document.body.classList.remove("focus","showbar");$("exitRead").hidden=true;if(was)setImmersive(false)}
 function show(rec,opts={}){
-  cleanupEditor();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
+  cleanupEditor();resetTz();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
   $("fname").textContent=rec.name;updDirty();render();renderTopBar();
   const k=kind(),c=CAPS[k]||{};
   if(c.edit&&(opts.edit||S.openEdit))startEdit();else if(S.full&&(k==="md"||k==="txt"))enterFocus();
@@ -160,43 +162,69 @@ function render(){
   buildToc();
 }
 function renderTopBar(){
-  const k=kind(),c=CAPS[k]||{},editing=mode==="edit",zoom=k==="pdf"||k==="image";
+  const k=kind(),c=CAPS[k]||{},editing=mode==="edit",zoom=k==="pdf"||k==="image",oe=editing&&!!c.office;
   renderBar([
     {id:"bMode",icon:editing?"book":"edit",label:t(editing?"readM":"edit"),fn:toggleMode,hidden:!c.edit},
     {spacer:true},
-    {id:"bSearch",icon:"search",label:t("search"),fn:toggleSearch,hidden:!c.search},
+    {id:"bSearch",icon:"search",label:t("search"),fn:toggleSearch,hidden:!c.search||oe},
     {id:"bZout",text:"−",label:t("zout"),fn:()=>setFs(-10),hidden:!zoom},
     {id:"bZin",text:"+",label:t("zin"),fn:()=>setFs(10),hidden:!zoom},
-    {id:"bToc",icon:"list",label:t("toc"),fn:openToc,hidden:!c.outline},
+    {id:"bToc",icon:"list",label:t("toc"),fn:openToc,hidden:!c.outline||oe},
     {id:"bPdf",icon:"download",label:t("exportPdf"),fn:exportPdf,hidden:editing||!c.pdf},
     {id:"bSave",icon:"save",label:t("save"),fn:saveDoc,hidden:!editing,on:isDirty()},
-    {id:"bUndo",icon:"undo",label:t("undo"),fn:()=>ed&&ed.undo(),hidden:!editing},
-    {id:"bRedo",icon:"redo",label:t("redo"),fn:()=>ed&&ed.redo(),hidden:!editing},
+    {id:"bUndo",icon:"undo",label:t("undo"),fn:()=>ed&&ed.undo(),hidden:!editing||oe},
+    {id:"bRedo",icon:"redo",label:t("redo"),fn:()=>ed&&ed.redo(),hidden:!editing||oe},
     {id:"bMore",icon:"more",fill:true,label:t("more"),fn:openMenu},
     {id:"bClose",icon:"x",label:t("close"),fn:requestClose}
   ]);
 }
-const toggleMode=()=>mode==="edit"?stopEdit():startEdit();
+async function toggleMode(){
+  if(mode!=="edit")return startEdit();
+  if(oed&&isDirty()){
+    const c=await ask3(t("unsavedT"),t("unsavedM"),[t("save"),t("discard"),t("keepEdit")]);
+    if(c==="c")return;
+    if(c==="a"){await saveDoc();if(isDirty())return}else st.cur.officeDirty=false;
+  }
+  stopEdit();
+}
 async function startEdit(){
   const r=st.cur;if(!r||!(CAPS[kind()]||{}).edit||mode==="edit")return;
   closeSearch(true);$("toc").hidden=true;leaveFocus();mode="edit";document.body.classList.add("editing");
-  $("fbar").hidden=!S.fmtBar;const host=$("editor");host.innerHTML="";host.hidden=false;
+  const host=$("editor");host.innerHTML="";host.hidden=false;
+  if((CAPS[kind()]||{}).office){
+    $("fbar").hidden=true;
+    try{oed=await createOfficeEditor(host,r,kind(),()=>{r.officeDirty=true;updDirty()})}catch(e){cleanupEditor();toast(t("openErr"));return}
+    renderTopBar();return;
+  }
+  $("fbar").hidden=!S.fmtBar;
   ed=await createEditor(host,{text:r.text,wrap:S.wrap,ln:S.ln,simple:S.simple,onChange:onEdChange});
   renderTopBar();ed.focus();
 }
 function stopEdit(){
-  if(!ed)return;syncText();cleanupEditor();closeSearch(true);render();renderTopBar();
+  if(!ed&&!oed)return;syncText();cleanupEditor();closeSearch(true);render();renderTopBar();
 }
 function cleanupEditor(){
-  clearTimeout(dt);if(ed){ed.destroy();ed=null}
+  clearTimeout(dt);if(ed){ed.destroy();ed=null}if(oed){oed.destroy();oed=null}
   $("editor").innerHTML="";$("editor").hidden=true;document.body.classList.remove("editing");$("fbar").hidden=true;mode="read";eh={q:"",pos:[],i:0};
 }
 function onEdChange(){$("dirty").hidden=false;const b=$("bSave");if(b)b.classList.add("on");clearTimeout(dt);dt=setTimeout(syncText,500)}
 function syncText(){clearTimeout(dt);if(ed&&st.cur){st.cur.text=ed.getText();updDirty();persist()}}
 
 /* ---------- save, copy, export ---------- */
+async function saveOffice(){
+  const r=st.cur;if(!oed)return;
+  let bytes;try{bytes=await oed.getBytes()}catch(e){toast(t("saveCancel"));return}
+  const had=!!r.uri,res=await saveBinary(r,bytes);
+  if(!res.ok){toast(t("saveCancel"));return}
+  if(res.mode==="copy"){r.uri=res.uri;r.name=res.name||r.name;$("fname").textContent=r.name;if(had)toast(t("saveFail"))}
+  r.buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);r.size=bytes.length;r.officeDirty=false;persist();updDirty();
+  if(!(res.mode==="copy"&&had))toast(t(res.mode==="download"?"copySaved":"saved"));
+  const host=$("editor");try{oed.destroy();oed=await createOfficeEditor(host,r,kind(),()=>{r.officeDirty=true;updDirty()})}catch(e){/* keep going */}
+}
 async function saveDoc(){
-  const r=st.cur;if(!r)return;syncText();
+  const r=st.cur;if(!r)return;
+  if(oed)return saveOffice();
+  syncText();
   if(!isDirty()&&r.uri){toast(t("saved"));return}
   const had=!!r.uri,res=await saveText(r);
   if(!res.ok){toast(t("saveCancel"));return}
@@ -205,7 +233,12 @@ async function saveDoc(){
   if(!(res.mode==="copy"&&had))toast(t(res.mode==="download"?"copySaved":"saved"));
 }
 async function saveCopy(){
-  const r=st.cur;if(!r)return;if(mode==="edit")syncText();
+  const r=st.cur;if(!r)return;
+  if(BINARY.includes(kind())){
+    const bytes=oed?await oed.getBytes():new Uint8Array(r.buf);
+    const res=await saveBinary(r,bytes,{asCopy:true});toast(t(res.ok?"copySaved":"saveCancel"));return;
+  }
+  if(mode==="edit")syncText();
   const res=await saveText(r,{asCopy:true});toast(t(res.ok?"copySaved":"saveCancel"));
 }
 function saveToFolder(){
@@ -216,7 +249,7 @@ function saveToFolder(){
 }
 function discardChanges(){
   const r=st.cur;if(!r)return;
-  ask(t("discard"),t("discardQ"),t("discard")).then(ok=>{if(!ok)return;r.text=r.saved;if(ed)ed.setText(r.text);updDirty();persist()});
+  ask(t("discard"),t("discardQ"),t("discard")).then(ok=>{if(!ok)return;if(oed){r.officeDirty=false;const h=$("editor");oed.destroy();createOfficeEditor(h,r,kind(),()=>{r.officeDirty=true;updDirty()}).then(o=>{oed=o});updDirty();return}r.text=r.saved;if(ed)ed.setText(r.text);updDirty();persist()});
 }
 async function exportPdf(){
   if(isNative()){try{await printPdf(st.cur.name)}catch(e){toast(t("printFail"))}}else window.print();
@@ -227,7 +260,7 @@ async function requestClose(){
     const c=await ask3(t("unsavedT"),t("unsavedM"),[t("save"),t("discard"),t("keepEdit")]);
     if(c==="c")return;
     if(c==="a"){await saveDoc();if(isDirty())return}
-    else{st.cur.text=st.cur.saved;if(st.cur.id.startsWith("new-")&&!st.cur.uri)dbDel(st.cur.id).catch(()=>{});else persist()}
+    else{st.cur.officeDirty=false;if(st.cur.saved!==undefined)st.cur.text=st.cur.saved;if(st.cur.id.startsWith("new-")&&!st.cur.uri)dbDel(st.cur.id).catch(()=>{});else persist()}
   }
   if(location.hash==="#reader")history.back();else toHome();
 }
@@ -271,7 +304,13 @@ function showInfo(){
 function openToc(){
   if($("toc").hidden){
     if(mode==="edit"&&ed){syncText();setOutline(C.outlineFromText(st.cur.text).map(o=>({level:o.level,text:o.text,go:()=>ed.select(o.pos,o.pos,true)})))}
-    else buildToc();
+    else{
+      buildToc();
+      if(!$("tocL").querySelector(".tl")&&st.cur&&st.cur.text){
+        const o=C.outlineFromText(st.cur.text),len=Math.max(1,st.cur.text.length);
+        if(o.length)setOutline(o.map(x=>({level:x.level,text:x.text,go:()=>window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*x.pos/len)})));
+      }
+    }
     $("toc").hidden=false;spy();
   }else $("toc").hidden=true;
 }
@@ -351,6 +390,8 @@ $("exitRead").onclick=leaveFocus;
 $("doc").addEventListener("click",e=>{if(document.body.classList.contains("focus")&&!e.target.closest("a,button,summary,input,select"))document.body.classList.toggle("showbar")});
 $("resBtn").onclick=()=>{window.scrollTo(0,st.cur.pos);$("resume").hidden=true};
 $("pgn").onchange=e=>{if(st.pdf)jump(Math.max(1,Math.min(st.pdf.numPages,+e.target.value||1)))};
+addEventListener("click",e=>{if(!$("toc").hidden&&!e.target.closest("#toc,#bToc"))$("toc").hidden=true});
+initPinch({isEdit:()=>mode==="edit",commit:(k,v)=>setS(k,v)});
 addEventListener("keydown",e=>{if(e.key==="Escape"){$("toc").hidden=true;closeSheet();if(document.body.classList.contains("focus"))leaveFocus()}});
 addEventListener("scroll",()=>{
   if(!st.cur||mode==="edit")return;spy();if(st.pdf)pgSpy();clearTimeout(pt);
