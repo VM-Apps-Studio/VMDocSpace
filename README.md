@@ -2,7 +2,7 @@
 
 A view-only, all-in-one file viewer for phones and desktops. No editing mode, no login, no upload: files are opened and processed on the device.
 
-**Opens (version 0.8.1):** Markdown (styled, code blocks with a copy button, table of contents, in-file search), PDF, TXT, code files (HTML, CSS, JS, TS, Python, C, C++, Java, SQL, SH, PHP, XML, YAML, LOG), CSV/TSV, JSON (tree and raw), images (JPG, PNG, WebP, GIF, SVG, BMP), Word (DOCX), Excel (XLSX/XLS), PowerPoint (PPTX).
+**Opens (version 0.8.2):** Markdown (styled, code blocks with a copy button, table of contents, in-file search), PDF, TXT, code files (HTML, CSS, JS, TS, Python, C, C++, Java, SQL, SH, PHP, XML, YAML, LOG), CSV/TSV, JSON (tree and raw), images (JPG, PNG, WebP, GIF, SVG, BMP), Word (DOCX), Excel (XLSX/XLS), PowerPoint (PPTX).
 **Also:** app-style interface (bottom navigation, cards, bottom sheets), Settings with theme (System, Light, Dark, AMOLED), language (English default, Hindi), reading font presets (Classic, Book, Modern; Noto Sans/Serif Devanagari bundled offline), separate reading and code text sizes, line numbers, wrap long code lines, full-screen reading, storage info, clear saved files, erase all data, open source licenses. Favorites, recent files (saved copies in IndexedDB) and reading position.
 
 **Android only:** VMDocSpace appears in the "Open with" list and in the Share menu for PDF, Markdown, text, Word, Excel, PowerPoint, CSV, JSON, code files and images (native code in `android-native/`, applied automatically by `scripts/patch-android.mjs`). Full-screen reading also hides the Android status and navigation bars (swipe from the edge to bring them back). The app icon is generated from `android-res/`.

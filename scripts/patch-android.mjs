@@ -94,10 +94,13 @@ const copyDir = (a, b) => {
 if (fs.existsSync(resSrc)) copyDir(resSrc, resDst);
 
 // 4. Fixed debug signing key, so every new APK can be installed over the previous one
-fs.copyFileSync(path.join(root, "android-native/vmdocspace-debug.keystore"), path.join(android, "app/vmdocspace-debug.keystore"));
+const ksSrc = path.join(root, "android-native/vmdocspace-debug.keystore");
+const hasKs = fs.existsSync(ksSrc);
+if (hasKs) fs.copyFileSync(ksSrc, path.join(android, "app/vmdocspace-debug.keystore"));
+else console.warn("WARNING: android-native/vmdocspace-debug.keystore is missing, building with a random debug key.");
 const gradlePath = path.join(android, "app/build.gradle");
 let gr = fs.readFileSync(gradlePath, "utf8");
-if (!gr.includes("vmdocspace-debug.keystore")) {
+if (hasKs && !gr.includes("vmdocspace-debug.keystore")) {
   gr = gr.replace(/(\nandroid\s*\{)/, `$1
     signingConfigs {
         debug {

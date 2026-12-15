@@ -1,6 +1,6 @@
 {
   "name": "vmdocspace",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "type": "module",
   "description": "VMDocSpace - view-only all-in-one file viewer (PDF, Markdown, Word, Excel, PowerPoint, code, CSV, JSON, images)",
