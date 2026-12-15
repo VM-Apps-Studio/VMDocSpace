@@ -3,6 +3,7 @@ import {S,st} from "../state.js";
 import {esc,extOf,copyBtn,tbtn,toast} from "../utils.js";
 import {t} from "../i18n.js";
 import {CODE} from "../kinds.js";
+import {lazyRows} from "../lazy.js";
 export function codeBlock(doc,raw,lang,label,gutter=true){
   const w=document.createElement("div");w.className="cb";const hd=document.createElement("div");hd.className="cbh";
   const lb=document.createElement("span");lb.textContent=label;const pre=document.createElement("pre"),code=document.createElement("code");
@@ -20,11 +21,12 @@ export function renderCode(doc){
 function parseCsv(s,d){const r=[];let row=[],f="",q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===d){row.push(f);f=""}else if(c==="\n"){row.push(f.replace(/\r$/,""));r.push(row);row=[];f=""}else f+=c}if(f!==""||row.length){row.push(f.replace(/\r$/,""));r.push(row)}return r}
 export function renderCsv(doc){
   doc.className="md wide";const ext=extOf(st.cur.name),rows=parseCsv(st.cur.text,ext==="tsv"?"\t":",");if(!rows.length)return;
-  const head=rows[0],body=rows.slice(1),w=document.createElement("div"),tb=document.createElement("table"),th=document.createElement("thead"),bd=document.createElement("tbody"),hr=document.createElement("tr");let sc=-1,asc=true;w.className="tw big";
-  const fillB=()=>{bd.innerHTML="";body.slice(0,2000).forEach(r=>{const tr=document.createElement("tr");head.forEach((_,i)=>{const td=document.createElement("td");td.textContent=r[i]||"";tr.append(td)});bd.append(tr)})};
+  const head=rows[0],body=rows.slice(1),w=document.createElement("div"),tb=document.createElement("table"),th=document.createElement("thead"),bd=document.createElement("tbody"),hr=document.createElement("tr");
+  let sc=-1,asc=true,lz=null;w.className="tw big";
+  const mk=n=>{const r=body[n],tr=document.createElement("tr");head.forEach((_,i)=>{const td=document.createElement("td");td.textContent=r[i]||"";tr.append(td)});return tr};
+  const fillB=()=>{if(lz)lz.destroy();bd.innerHTML="";w.scrollTop=0;lz=lazyRows(bd,w,body.length,mk)};
   head.forEach((h,i)=>{const c=document.createElement("th");c.textContent=h;c.onclick=()=>{asc=sc===i?!asc:true;sc=i;body.sort((a,b)=>{const x=a[i]||"",y=b[i]||"",nx=parseFloat(x),ny=parseFloat(y),r=(!isNaN(nx)&&!isNaN(ny))?nx-ny:x.localeCompare(y);return asc?r:-r});fillB()};hr.append(c)});
-  th.append(hr);fillB();tb.append(th,bd);w.append(tb);doc.append(w);
-  if(body.length>2000){const p=document.createElement("p");p.className="empty";p.textContent=t("rows");doc.append(p)}
+  th.append(hr);tb.append(th,bd);w.append(tb);doc.append(w);fillB();
 }
 function jtree(v,key,dep){
   const w=document.createElement("div");w.className="jn";const lb=key!==undefined?`<span class="jk">${esc(key)}</span>: `:"";

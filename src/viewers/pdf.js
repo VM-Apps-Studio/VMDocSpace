@@ -32,7 +32,7 @@ async function drawPage(d){
     if(pdf!==st.pdf||sc!==scale)return;d.style.width=c.style.width;d.style.height=c.style.height;d.append(c);
   }catch(e){d.dataset.done=""}
 }
-export function zoomPdf(f){if(!st.pdf)return;const y=scrollY,o=scale;scale=Math.max(.4,Math.min(4,scale*f));layout();scrollTo(0,y*scale/o)}
+export function zoomPdf(f,noScroll){if(!st.pdf)return;const y=scrollY,o=scale;scale=Math.max(.4,Math.min(4,scale*f));layout();if(!noScroll)scrollTo(0,y*scale/o)}
 export function pgSpy(){for(const p of $("doc").querySelectorAll(".pg")){if(p.getBoundingClientRect().bottom>150){$("pgn").value=p.dataset.n;break}}}
 export const jump=n=>{const p=$("doc").querySelectorAll(".pg")[n-1];if(p)p.scrollIntoView()};
 export async function pdfSearch(q){

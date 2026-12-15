@@ -5,8 +5,8 @@ import {t} from "./i18n.js";
 let items=[],closed=new Set(),rows=[];
 export function setOutline(list){items=list;closed=new Set();draw()}
 export function buildToc(){
-  const hs=[...$("doc").querySelectorAll("h1,h2,h3,h4,h5,h6")];
-  setOutline(hs.map(h=>({level:+h.tagName[1],text:h.textContent,el:h,go:()=>h.scrollIntoView()})));
+  const hs=[...$("doc").querySelectorAll("h1,h2,h3,h4,h5,h6,[data-h]")];
+  setOutline(hs.map(h=>({level:+(h.dataset.h||h.tagName[1]),text:h.textContent,el:h,go:()=>h.scrollIntoView()})));
 }
 const hasKids=i=>i+1<items.length&&items[i+1].level>items[i].level;
 function draw(){

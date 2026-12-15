@@ -2,7 +2,7 @@
 
 A view-only, all-in-one file viewer for phones and desktops. No editing mode, no login, no upload: files are opened and processed on the device.
 
-**Opens (version 0.8.2):** Markdown (styled, code blocks with a copy button, table of contents, in-file search), PDF, TXT, code files (HTML, CSS, JS, TS, Python, C, C++, Java, SQL, SH, PHP, XML, YAML, LOG), CSV/TSV, JSON (tree and raw), images (JPG, PNG, WebP, GIF, SVG, BMP), Word (DOCX), Excel (XLSX/XLS), PowerPoint (PPTX).
+**Opens (version 0.9.0):** Markdown (styled, code blocks with a copy button, table of contents, in-file search), PDF, TXT, code files (HTML, CSS, JS, TS, Python, C, C++, Java, SQL, SH, PHP, XML, YAML, LOG), CSV/TSV, JSON (tree and raw), images (JPG, PNG, WebP, GIF, SVG, BMP), Word (DOCX), Excel (XLSX/XLS), PowerPoint (PPTX).
 **Also:** app-style interface (bottom navigation, cards, bottom sheets), Settings with theme (System, Light, Dark, AMOLED), language (English default, Hindi), reading font presets (Classic, Book, Modern; Noto Sans/Serif Devanagari bundled offline), separate reading and code text sizes, line numbers, wrap long code lines, full-screen reading, storage info, clear saved files, erase all data, open source licenses. Favorites, recent files (saved copies in IndexedDB) and reading position.
 
 **Android only:** VMDocSpace appears in the "Open with" list and in the Share menu for PDF, Markdown, text, Word, Excel, PowerPoint, CSV, JSON, code files and images (native code in `android-native/`, applied automatically by `scripts/patch-android.mjs`). Full-screen reading also hides the Android status and navigation bars (swipe from the edge to bring them back). The app icon is generated from `android-res/`.
@@ -11,9 +11,11 @@ A view-only, all-in-one file viewer for phones and desktops. No editing mode, no
 
 **Saving:** Save writes back to the same file when Android allows it (files opened with the app's own "Open file" button). Otherwise it asks where to save. "Save a copy" and "Save to a folder" are in the three-dot menu. "My folders" (Android only) lets you pick a folder once, then browse it, open files from it and save into it. In a normal browser, Save downloads a copy. Export PDF uses the Android print dialog (choose "Save as PDF") or the browser print dialog.
 
+**Big files:** Markdown and Word render only what is near the screen; CSV and Excel sheets add rows in batches as you scroll, so large files open at once.
+
 **Zoom:** pinch with two fingers in every kind of file (text reflows, tables and slides scale, images and PDF zoom). The contents drawer opens from the left.
 
-**Office editing:** Word, Excel and PowerPoint files have the same pencil button. Word: edit, add and delete paragraphs. Excel: edit cell values (a changed cell becomes a plain value, formulas recalculate when opened in Excel). PowerPoint: edit the text already on each slide. Only the changed text is rewritten inside the file; layout, pictures, tables and charts are left as they are. Saving works like the text editor (same file when Android allows it, otherwise save a copy). Not supported: new slides, new sheets, formatting tools, charts.
+**Office editing:** Word, Excel and PowerPoint files have the same pencil button. Word: the editing view looks like the document (headings, bold, tables); tap a paragraph to edit it, use Add below / Delete at the bottom. Excel: edit cell values (a changed cell becomes a plain value, formulas recalculate when opened in Excel). PowerPoint: edit the text already on each slide. Only the changed text is rewritten inside the file; layout, pictures, tables and charts are left as they are. Saving works like the text editor (same file when Android allows it, otherwise save a copy). Not supported: new slides, new sheets, formatting tools, charts.
 
 **Not built yet:** ZIP viewing, file-name search and type filter, backup/restore.
 

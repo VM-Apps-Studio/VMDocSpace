@@ -6,6 +6,7 @@ import {st} from "../state.js";
 import {tbtn} from "../utils.js";
 import {t} from "../i18n.js";
 import {buildToc} from "../toc.js";
+import {lazyRows} from "../lazy.js";
 // View-only Word, Excel and PowerPoint rendering (best effort, layout differs from the original apps).
 export async function renderOffice(doc,k){
   const me=st.cur,say=m=>{doc.innerHTML="";const p=document.createElement("p");p.className="empty";p.textContent=m;doc.append(p)};
@@ -16,18 +17,20 @@ export async function renderOffice(doc,k){
       doc.innerHTML=DOMPurify.sanitize(r.value);if(!doc.textContent.trim()&&!doc.querySelector("img"))return say(t("openErr"));
       doc.querySelectorAll("table").forEach(tb=>{const w=document.createElement("div");w.className="tw";tb.replaceWith(w);w.append(tb)});
       doc.querySelectorAll("a[href]").forEach(a=>{a.target="_blank";a.rel="noopener noreferrer"});
+      let first=true;
+      doc.querySelectorAll("p").forEach(p=>{const tx=p.textContent.trim(),c=p.firstElementChild;if(tx&&tx.length<=110&&p.children.length===1&&/^(STRONG|B)$/.test(c.tagName)&&c.textContent.trim()===tx&&!p.closest("table,li")){p.dataset.h=first?"1":"2";first=false}});
       let n=0;st.heads=[];doc.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach(h=>{h.id="h"+(n++);st.heads.push(h)});buildToc();return}
     if(k==="xlsx"){
       const wb=XLSX.read(me.buf.slice(0),{type:"array"});if(st.cur!==me)return;
       doc.innerHTML="";const bar=document.createElement("div"),box=document.createElement("div");bar.className="vt";bar.style.flexWrap="wrap";doc.append(bar,box);
-      const names=wb.SheetNames,bts=names.map(n=>{const b=tbtn(n);b.style.margin="0";b.onclick=()=>pick(n);bar.append(b);return b});
+      let lz=null;const names=wb.SheetNames,bts=names.map(n=>{const b=tbtn(n);b.style.margin="0";b.onclick=()=>pick(n);bar.append(b);return b});
       const pick=n=>{bts.forEach((b,i)=>b.className=(names[i]===n?"pri":"sec")+" tg");box.innerHTML="";
-        const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""}),cols=Math.min(100,Math.max(0,...rows.slice(0,2000).map(r=>r.length)));
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""}),cols=Math.min(100,Math.max(0,...rows.slice(0,500).map(r=>r.length)));
         if(!rows.length||!cols){const p=document.createElement("p");p.className="empty";p.textContent=t("emptySheet");box.append(p);return}
         const w=document.createElement("div"),tb=document.createElement("table"),hd=document.createElement("thead"),hr=document.createElement("tr"),bd=document.createElement("tbody");w.className="tw big";
         for(let c=0;c<cols;c++){const h=document.createElement("th");h.textContent=XLSX.utils.encode_col(c);hr.append(h)}
-        hd.append(hr);rows.slice(0,2000).forEach(r=>{const tr=document.createElement("tr");for(let c=0;c<cols;c++){const td=document.createElement("td");td.textContent=r[c]==null?"":r[c];tr.append(td)}bd.append(tr)});
-        tb.append(hd,bd);w.append(tb);box.append(w);if(rows.length>2000){const p=document.createElement("p");p.className="empty";p.textContent=t("rows");box.append(p)}};
+        hd.append(hr);tb.append(hd,bd);w.append(tb);box.append(w);if(lz)lz.destroy();
+        lz=lazyRows(bd,w,rows.length,n=>{const r=rows[n],tr=document.createElement("tr");for(let c=0;c<cols;c++){const td=document.createElement("td");td.textContent=r[c]==null?"":r[c];tr.append(td)}return tr})};
       pick(names[0]);return}
     if(k==="pptx"){
       const z=await JSZip.loadAsync(me.buf.slice(0));if(st.cur!==me)return;

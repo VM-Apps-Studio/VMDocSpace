@@ -165,3 +165,15 @@ body.editing #doc,body.editing .resume,body.editing .pgbar,body.editing .exitRea
 .ob .ib{flex:none;min-width:40px;height:44px}
 .oe table{border-collapse:collapse}.oe td{border:1px solid var(--line);min-width:72px;padding:6px 8px;outline:none;white-space:pre-wrap;background:var(--surf)}.oe td:focus{outline:2px solid var(--acc)}
 .oe .tw{max-height:72vh}.oe .vt{flex-wrap:wrap}
+
+/* v0.9: wide tables stay readable, big documents render only what is on screen, Word editing view */
+.tw.big table{width:max-content;min-width:100%}
+.tw.big td,.tw.big th{min-width:96px;max-width:340px;word-break:normal;overflow-wrap:anywhere}
+.md:not(.pdfv)>*{content-visibility:auto;contain-intrinsic-size:auto 90px}
+.oe .wb{padding:4px 6px;outline:none;min-height:1.6em;white-space:pre-wrap;font:400 var(--efs)/1.6 var(--rd);border-radius:8px;overflow-wrap:anywhere;content-visibility:auto;contain-intrinsic-size:auto 34px}
+.oe .wb:focus{background:var(--accc)}
+.oe .wx{color:var(--mute);cursor:default}.oe .wx:empty::after{content:"[ picture ]"}
+.oe .wt{font-size:1.5em;font-weight:700;text-align:center}.oe .wh1{font-size:1.4em;font-weight:700}.oe .wh2{font-size:1.25em;font-weight:700}.oe .wh3{font-size:1.1em;font-weight:700}.oe .wh4,.oe .wh5,.oe .wh6{font-weight:700}
+.oe .wli::before{content:"• "}
+.oe .wtbl{border-collapse:collapse;width:100%;margin:6px 0}.oe .wtbl td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;min-width:60px}
+.fbar button .fl{font-size:14px;font-weight:600;margin-left:6px}.fbar button.tool{display:flex;align-items:center;padding:0 14px}

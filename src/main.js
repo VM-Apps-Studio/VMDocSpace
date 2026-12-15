@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.8.2";
+const VERSION="0.9.0";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -55,11 +55,11 @@ function updDirty(){const d=isDirty();$("dirty").hidden=!d;const b=$("bSave");if
 /* ---------- settings ---------- */
 function buildFbar(){
   const f=$("fbar");f.innerHTML="";
-  for(const it of FB){
-    const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",t(it.k==="undo"||it.k==="redo"?it.k:it.k));
-    if(it.cls)b.className=it.cls;
-    if(it.icon)b.innerHTML=ic(it.icon);else b.textContent=it.txt;
-    b.onclick=()=>{if(ed){it.fn(ed);ed.focus()}};f.append(b);
+  for(const it of (oed&&oed.tools)||FB){
+    const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",it.label||t(it.k));
+    b.className=(it.cls||"")+(it.fn0?" tool":"");
+    if(it.icon)b.innerHTML=ic(it.icon)+(it.text?`<span class="fl">${esc(it.text)}</span>`:"");else b.textContent=it.txt;
+    b.onclick=()=>{if(it.fn0)it.fn0();else if(ed){it.fn(ed);ed.focus()}};f.append(b);
   }
 }
 $("fbar").addEventListener("pointerdown",e=>e.preventDefault());
@@ -80,7 +80,7 @@ function applyUI(){
   $("rfs").value=S.rfs;$("rfsV").textContent=S.rfs+"%";$("cfs").value=S.cfs;$("cfsV").textContent=S.cfs+"%";$("ets").value=S.ets;$("etsV").textContent=S.ets+"%";
   $("tgLn").checked=S.ln;$("tgWrap").checked=S.wrap;$("tgFull").checked=S.full;$("tgOpenEdit").checked=S.openEdit;$("tgFmt").checked=S.fmtBar;$("tgSimple").checked=S.simple;
   $("verV").textContent="v"+VERSION;$("foldBtn").hidden=!isNative();
-  buildFbar();$("fbar").hidden=!(mode==="edit"&&S.fmtBar);
+  buildFbar();$("fbar").hidden=!(mode==="edit"&&(oed&&oed.tools?true:S.fmtBar));
   if(st.cur)renderTopBar();
 }
 const setS=(k,v)=>{S[k]=v;saveSettings();applyUI()};
@@ -172,11 +172,15 @@ function renderTopBar(){
     {id:"bToc",icon:"list",label:t("toc"),fn:openToc,hidden:!c.outline||oe},
     {id:"bPdf",icon:"download",label:t("exportPdf"),fn:exportPdf,hidden:editing||!c.pdf},
     {id:"bSave",icon:"save",label:t("save"),fn:saveDoc,hidden:!editing,on:isDirty()},
-    {id:"bUndo",icon:"undo",label:t("undo"),fn:()=>ed&&ed.undo(),hidden:!editing||oe},
-    {id:"bRedo",icon:"redo",label:t("redo"),fn:()=>ed&&ed.redo(),hidden:!editing||oe},
+    {id:"bUndo",icon:"undo",label:t("undo"),fn:()=>ed?ed.undo():document.execCommand("undo"),hidden:!editing},
+    {id:"bRedo",icon:"redo",label:t("redo"),fn:()=>ed?ed.redo():document.execCommand("redo"),hidden:!editing},
     {id:"bMore",icon:"more",fill:true,label:t("more"),fn:openMenu},
     {id:"bClose",icon:"x",label:t("close"),fn:requestClose}
   ]);
+}
+async function mountOffice(r){
+  oed=await createOfficeEditor($("editor"),r,kind(),()=>{r.officeDirty=true;updDirty()});
+  buildFbar();$("fbar").hidden=!(oed.tools&&oed.tools.length);
 }
 async function toggleMode(){
   if(mode!=="edit")return startEdit();
@@ -193,7 +197,7 @@ async function startEdit(){
   const host=$("editor");host.innerHTML="";host.hidden=false;
   if((CAPS[kind()]||{}).office){
     $("fbar").hidden=true;
-    try{oed=await createOfficeEditor(host,r,kind(),()=>{r.officeDirty=true;updDirty()})}catch(e){cleanupEditor();toast(t("openErr"));return}
+    try{await mountOffice(r)}catch(e){cleanupEditor();toast(t("openErr"));return}
     renderTopBar();return;
   }
   $("fbar").hidden=!S.fmtBar;
@@ -204,7 +208,7 @@ function stopEdit(){
   if(!ed&&!oed)return;syncText();cleanupEditor();closeSearch(true);render();renderTopBar();
 }
 function cleanupEditor(){
-  clearTimeout(dt);if(ed){ed.destroy();ed=null}if(oed){oed.destroy();oed=null}
+  clearTimeout(dt);if(ed){ed.destroy();ed=null}if(oed){oed.destroy();oed=null;buildFbar()}
   $("editor").innerHTML="";$("editor").hidden=true;document.body.classList.remove("editing");$("fbar").hidden=true;mode="read";eh={q:"",pos:[],i:0};
 }
 function onEdChange(){$("dirty").hidden=false;const b=$("bSave");if(b)b.classList.add("on");clearTimeout(dt);dt=setTimeout(syncText,500)}
@@ -219,7 +223,7 @@ async function saveOffice(){
   if(res.mode==="copy"){r.uri=res.uri;r.name=res.name||r.name;$("fname").textContent=r.name;if(had)toast(t("saveFail"))}
   r.buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);r.size=bytes.length;r.officeDirty=false;persist();updDirty();
   if(!(res.mode==="copy"&&had))toast(t(res.mode==="download"?"copySaved":"saved"));
-  const host=$("editor");try{oed.destroy();oed=await createOfficeEditor(host,r,kind(),()=>{r.officeDirty=true;updDirty()})}catch(e){/* keep going */}
+  try{oed.destroy();oed=null;await mountOffice(r)}catch(e){/* keep going */}
 }
 async function saveDoc(){
   const r=st.cur;if(!r)return;
@@ -249,7 +253,7 @@ function saveToFolder(){
 }
 function discardChanges(){
   const r=st.cur;if(!r)return;
-  ask(t("discard"),t("discardQ"),t("discard")).then(ok=>{if(!ok)return;if(oed){r.officeDirty=false;const h=$("editor");oed.destroy();createOfficeEditor(h,r,kind(),()=>{r.officeDirty=true;updDirty()}).then(o=>{oed=o});updDirty();return}r.text=r.saved;if(ed)ed.setText(r.text);updDirty();persist()});
+  ask(t("discard"),t("discardQ"),t("discard")).then(ok=>{if(!ok)return;if(oed){r.officeDirty=false;oed.destroy();oed=null;mountOffice(r);updDirty();return}r.text=r.saved;if(ed)ed.setText(r.text);updDirty();persist()});
 }
 async function exportPdf(){
   if(isNative()){try{await printPdf(st.cur.name)}catch(e){toast(t("printFail"))}}else window.print();

@@ -33,40 +33,88 @@ export function setDocxParaText(xml,p,text){
 }
 const complex=p=>["drawing","pict","object","txbxContent"].some(n=>p.getElementsByTagNameNS(W,n).length)||(()=>{for(let a=p.parentNode;a;a=a.parentNode)if(a.localName==="txbxContent")return true;return false})();
 
+const wval=(n)=>n&&n.getAttributeNS(W,"val");
+function runCss(r){
+  const pr=kids(r,["rPr"])[0],css=[];
+  const on=n=>{const e=pr&&kids(pr,[n])[0];if(!e)return false;const v=wval(e);return !(v==="0"||v==="false"||v==="none")};
+  if(on("b"))css.push("font-weight:700");if(on("i"))css.push("font-style:italic");
+  const deco=[on("u")&&"underline",on("strike")&&"line-through"].filter(Boolean).join(" ");if(deco)css.push("text-decoration:"+deco);
+  const cv=pr&&wval(kids(pr,["color"])[0]);
+  if(cv&&/^[0-9a-fA-F]{6}$/.test(cv)&&!["000000","ffffff"].includes(cv.toLowerCase()))css.push("color:#"+cv);
+  return css.join(";");
+}
+const runText=r=>kids(r,WTXT).map(c=>c.localName==="t"?c.textContent:c.localName==="tab"?"\t":"\n").join("");
+
 async function docxUI(box,z,onChange){
   const path="word/document.xml",xml=parse(await z.file(path).async("string"));
   box.append(el("div","oenote",t("oeNoteW")));
-  const list=el("div");box.append(list);
-  const items=[];
-  const addRow=(p,text,after,isNew)=>{
-    const row=el("div","ob"),ta=el("textarea");ta.value=text;ta.rows=1;ta.setAttribute("aria-label","Paragraph");
-    const add=el("button","ib");add.type="button";add.innerHTML=ic("plus");add.setAttribute("aria-label",t("oeAdd"));
-    const del=el("button","ib");del.type="button";del.innerHTML=ic("trash");del.setAttribute("aria-label",t("oeDel"));
-    row.append(ta,add,del);
-    const it={p,orig:isNew?null:text,ta,row,deleted:false,isNew:!!isNew};
-    if(after){const i=items.indexOf(after);items.splice(i+1,0,it);after.row.after(row)}else{items.push(it);list.append(row)}
-    ta.oninput=()=>{grow(ta);onChange()};
-    add.onclick=()=>{
-      const np=xml.createElementNS(W,"w:p"),ppr=kids(p,["pPr"])[0];
-      if(ppr){const c=ppr.cloneNode(true);kids(c,["sectPr","rPr"]).forEach(x=>c.removeChild(x));np.appendChild(c)}
-      p.parentNode.insertBefore(np,p.nextSibling);
-      const n=addRow(np,"",it,true);grow(n.ta);n.ta.focus();onChange();
-    };
-    del.onclick=()=>{it.deleted=true;row.style.display="none";onChange()};
-    requestAnimationFrame(()=>grow(ta));
-    return it;
-  };
-  for(const p of [...xml.getElementsByTagNameNS(W,"p")].slice(0,4000)){if(!complex(p))addRow(p,docxParaText(p))}
-  return {apply(){
-    for(const it of items){
-      if(it.deleted){
-        const par=it.p.parentNode,onlyInCell=par&&par.localName==="tc"&&kids(par,["p"]).length===1,sect=kids(it.p,["pPr"]).some(x=>x.getElementsByTagNameNS(W,"sectPr").length);
-        if(it.isNew||(!onlyInCell&&!sect))it.p.parentNode.removeChild(it.p);else setDocxParaText(xml,it.p,"");
-      }else if(it.isNew?it.ta.value!=="":it.ta.value!==it.orig)setDocxParaText(xml,it.p,it.ta.value);
-      else if(it.isNew)it.p.parentNode.removeChild(it.p);
+  const doc=el("div","wdoc");box.append(doc);
+  const items=[];let cur=null;
+  const body=xml.getElementsByTagNameNS(W,"body")[0];
+  function block(p){
+    const b=el("div","wb"),ppr=kids(p,["pPr"])[0],sv=ppr?wval(kids(ppr,["pStyle"])[0])||"":"";
+    const hm=/^heading\s*(\d)/i.exec(sv);
+    if(/^title$/i.test(sv))b.classList.add("wt");else if(hm)b.classList.add("wh"+hm[1]);
+    const jc=ppr&&wval(kids(ppr,["jc"])[0]);if(jc==="center"||jc==="right")b.style.textAlign=jc;
+    if(ppr&&kids(ppr,["numPr"]).length)b.classList.add("wli");
+    for(const r of p.getElementsByTagNameNS(W,"r")){
+      const tx=runText(r);if(!tx)continue;
+      const sp=el("span");sp.textContent=tx;const css=runCss(r);if(css)sp.style.cssText=css;b.append(sp);
     }
-    z.file(path,ser(xml));
-  }};
+    return b;
+  }
+  function addItem(p,b,isNew){
+    const it={p,orig:isNew?null:docxParaText(p),el:b,deleted:false,isNew:!!isNew};b._it=it;items.push(it);
+    b.contentEditable="plaintext-only";if(b.contentEditable!=="plaintext-only")b.contentEditable="true";
+    b.addEventListener("input",onChange);return it;
+  }
+  function walk(parent,out){
+    for(const n of [...parent.childNodes]){
+      if(n.nodeType!==1)continue;
+      if(n.localName==="p"){
+        const b=block(n);
+        if(complex(n)){b.classList.add("wx");b.contentEditable="false"}else addItem(n,b);
+        out.append(b);
+      }else if(n.localName==="tbl"){
+        const tb=el("table","wtbl");
+        for(const tr of kids(n,["tr"])){
+          const row=el("tr");
+          for(const tc of kids(tr,["tc"])){
+            const td=el("td"),gs=kids(kids(tc,["tcPr"])[0]||tc,["gridSpan"])[0];
+            if(gs&&+wval(gs)>1)td.colSpan=+wval(gs);
+            walk(tc,td);row.append(td);
+          }
+          tb.append(row);
+        }
+        const w=el("div","tw");w.append(tb);out.append(w);
+      }else if(n.localName==="sdt"){const c=kids(n,["sdtContent"])[0];if(c)walk(c,out)}
+    }
+  }
+  if(body)walk(body,doc);
+  doc.addEventListener("focusin",e=>{const b=e.target.closest&&e.target.closest(".wb");if(b&&b._it)cur=b._it});
+  function addBelow(){
+    const ref=cur&&!cur.deleted?cur:items.filter(i=>!i.deleted).pop();if(!ref)return;
+    const np=xml.createElementNS(W,"w:p"),ppr=kids(ref.p,["pPr"])[0];
+    if(ppr){const c=ppr.cloneNode(true);kids(c,["sectPr"]).forEach(x=>c.removeChild(x));np.appendChild(c)}
+    ref.p.parentNode.insertBefore(np,ref.p.nextSibling);
+    const b=el("div","wb");b.className=ref.el.className;b.style.textAlign=ref.el.style.textAlign;
+    ref.el.after(b);const it=addItem(np,b,true);cur=it;b.focus();onChange();
+  }
+  function delCur(){if(!cur)return;cur.deleted=true;cur.el.style.display="none";cur=null;onChange()}
+  return {
+    tools:[{icon:"plus",text:t("oeAddS"),label:t("oeAdd"),fn0:addBelow},{icon:"trash",text:t("oeDelS"),label:t("oeDel"),fn0:delCur}],
+    apply(){
+      for(const it of items){
+        const tx=it.el.textContent;
+        if(it.deleted){
+          const par=it.p.parentNode,onlyInCell=par&&par.localName==="tc"&&kids(par,["p"]).length===1,sect=kids(it.p,["pPr"]).some(x=>x.getElementsByTagNameNS(W,"sectPr").length);
+          if(it.isNew||(!onlyInCell&&!sect))it.p.parentNode.removeChild(it.p);else setDocxParaText(xml,it.p,"");
+        }else if(it.isNew){if(tx!=="")setDocxParaText(xml,it.p,tx);else it.p.parentNode.removeChild(it.p)}
+        else if(tx!==it.orig)setDocxParaText(xml,it.p,tx);
+      }
+      z.file(path,ser(xml));
+    }
+  };
 }
 
 /* ---------- Excel ---------- */
@@ -184,5 +232,5 @@ export async function createOfficeEditor(host,rec,k,onChange){
   const z=await JSZip.loadAsync(rec.buf.slice(0));
   host.innerHTML="";const box=el("div","oe");host.append(box);
   const impl=k==="docx"?await docxUI(box,z,onChange):k==="xlsx"?await xlsxUI(box,z,rec,onChange):await pptxUI(box,z,onChange);
-  return {async getBytes(){await impl.apply();return z.generateAsync({type:"uint8array",compression:"DEFLATE"})},destroy(){host.innerHTML=""}};
+  return {tools:impl.tools,async getBytes(){await impl.apply();return z.generateAsync({type:"uint8array",compression:"DEFLATE"})},destroy(){host.innerHTML=""}};
 }
