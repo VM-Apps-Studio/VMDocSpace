@@ -93,4 +93,21 @@ const copyDir = (a, b) => {
 };
 if (fs.existsSync(resSrc)) copyDir(resSrc, resDst);
 
+// 4. Fixed debug signing key, so every new APK can be installed over the previous one
+fs.copyFileSync(path.join(root, "android-native/vmdocspace-debug.keystore"), path.join(android, "app/vmdocspace-debug.keystore"));
+const gradlePath = path.join(android, "app/build.gradle");
+let gr = fs.readFileSync(gradlePath, "utf8");
+if (!gr.includes("vmdocspace-debug.keystore")) {
+  gr = gr.replace(/(\nandroid\s*\{)/, `$1
+    signingConfigs {
+        debug {
+            storeFile file("vmdocspace-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }`);
+  fs.writeFileSync(gradlePath, gr);
+}
+
 console.log("VMDocSpace Android patch applied for package " + pkg);

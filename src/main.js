@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.8.0";
+const VERSION="0.8.1";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
