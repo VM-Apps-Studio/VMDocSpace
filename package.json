@@ -14,7 +14,7 @@
     "android:patch": "node scripts/patch-android.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^6.1.2",
+    "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@codemirror/commands": "^6.5.0",
     "@codemirror/lang-markdown": "^6.2.5",
