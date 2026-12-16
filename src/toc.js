@@ -16,7 +16,7 @@ function draw(){
   const base=Math.min(...items.map(x=>x.level));let skip=null;
   items.forEach((it,i)=>{
     if(skip!==null){if(it.level>skip)return;skip=null}
-    const row=document.createElement("div");row.className="tr";row.style.paddingLeft=(4+(it.level-base)*16)+"px";
+    const row=document.createElement("div");row.className="tr";if(it.level===base)row.dataset.top="1";row.style.paddingLeft=(4+(it.level-base)*16)+"px";
     const kids=hasKids(i),tg=document.createElement("button");tg.className="tg2";
     if(kids){tg.innerHTML=ic(closed.has(i)?"chev":"down");tg.setAttribute("aria-label",t(closed.has(i)?"expandAll":"collapseAll"));tg.onclick=()=>{closed.has(i)?closed.delete(i):closed.add(i);draw()}}
     else{tg.disabled=true;tg.style.visibility="hidden"}

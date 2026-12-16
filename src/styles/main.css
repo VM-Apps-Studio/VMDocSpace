@@ -97,7 +97,7 @@ details.fm{margin:0 0 1.2em;font:400 14px var(--ui);color:var(--mute)}details.fm
 mark.hit{background:var(--mk);color:inherit;border-radius:3px}mark.hit.cur{background:var(--mkc);outline:2px solid var(--mkc)}
 .drawer{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(86vw,340px);background:var(--surf);box-shadow:-8px 0 24px rgba(0,0,0,.25);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);animation:fade .15s}
 .dh{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 18px;border-bottom:1px solid var(--line)}
-#tocL{overflow:auto;padding:8px}#tocL button{display:block;width:100%;text-align:left;border-radius:12px;padding:9px 10px;min-height:44px}
+#tocL{overflow:auto;padding:8px}
 #tocL button.on{background:var(--accc);color:var(--acc);font-weight:600}
 .float{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:25;box-shadow:var(--shadow)}
 .focus .bar,.focus .sbar{display:none}.focus.showbar .bar{display:flex}.focus.showbar .sbar:not([hidden]){display:flex}.focus .md{max-width:62ch;padding-top:40px}
@@ -177,3 +177,9 @@ body.editing #doc,body.editing .resume,body.editing .pgbar,body.editing .exitRea
 .oe .wli::before{content:"• "}
 .oe .wtbl{border-collapse:collapse;width:100%;margin:6px 0}.oe .wtbl td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;min-width:60px}
 .fbar button .fl{font-size:14px;font-weight:600;margin-left:6px}.fbar button.tool{display:flex;align-items:center;padding:0 14px}
+
+/* contents tree rows (arrow + label) */
+#tocL .tg2{flex:none;width:36px;height:44px}
+#tocL .tl{flex:1;min-width:0;text-align:left;border-radius:12px;padding:9px 10px;min-height:44px;font-size:16px;line-height:1.35;color:var(--ink)}
+#tocL .tl.on{background:var(--accc);color:var(--acc);font-weight:600}
+#tocL .tr[data-top] .tl{font-weight:600}

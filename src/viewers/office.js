@@ -7,18 +7,35 @@ import {tbtn} from "../utils.js";
 import {t} from "../i18n.js";
 import {buildToc} from "../toc.js";
 import {lazyRows} from "../lazy.js";
+// Word keeps its outline in paragraph styles: "Heading 1..9", or any style that has an outline level (also through "based on").
+// Only those become the contents. Nothing is guessed from bold text.
+async function outlineStyleMap(buf){
+  try{
+    const W="http://schemas.openxmlformats.org/wordprocessingml/2006/main",z=await JSZip.loadAsync(buf.slice(0)),f=z.file("word/styles.xml");if(!f)return[];
+    const d=new DOMParser().parseFromString(await f.async("string"),"application/xml"),byId={};
+    const sty=[...d.getElementsByTagNameNS(W,"style")].filter(x=>x.getAttributeNS(W,"type")==="paragraph");
+    sty.forEach(x=>{byId[x.getAttributeNS(W,"styleId")]=x});
+    const lvl=(x,depth=0)=>{
+      if(!x||depth>8)return null;
+      const ppr=[...x.childNodes].find(c=>c.localName==="pPr"),ol=ppr&&[...ppr.childNodes].find(c=>c.localName==="outlineLvl");
+      if(ol)return +ol.getAttributeNS(W,"val");
+      const b=[...x.childNodes].find(c=>c.localName==="basedOn");return b?lvl(byId[b.getAttributeNS(W,"val")],depth+1):null;
+    };
+    const out=[];
+    for(const x of sty){const l=lvl(x),nm=[...x.childNodes].find(c=>c.localName==="name");if(l!==null&&l<6&&nm)out.push("p[style-name='"+nm.getAttributeNS(W,"val").replace(/'/g,"\\'")+"'] => h"+(l+1)+":fresh")}
+    return out;
+  }catch(e){return[]}
+}
 // View-only Word, Excel and PowerPoint rendering (best effort, layout differs from the original apps).
 export async function renderOffice(doc,k){
   const me=st.cur,say=m=>{doc.innerHTML="";const p=document.createElement("p");p.className="empty";p.textContent=m;doc.append(p)};
   doc.className=k==="docx"?"md":"md wide";say(t("load"));
   try{
     if(k==="docx"){
-      const r=await mammoth.convertToHtml({arrayBuffer:me.buf.slice(0)});if(st.cur!==me)return;
+      const r=await mammoth.convertToHtml({arrayBuffer:me.buf.slice(0)},{styleMap:await outlineStyleMap(me.buf)});if(st.cur!==me)return;
       doc.innerHTML=DOMPurify.sanitize(r.value);if(!doc.textContent.trim()&&!doc.querySelector("img"))return say(t("openErr"));
       doc.querySelectorAll("table").forEach(tb=>{const w=document.createElement("div");w.className="tw";tb.replaceWith(w);w.append(tb)});
       doc.querySelectorAll("a[href]").forEach(a=>{a.target="_blank";a.rel="noopener noreferrer"});
-      let first=true;
-      doc.querySelectorAll("p").forEach(p=>{const tx=p.textContent.trim(),c=p.firstElementChild;if(tx&&tx.length<=110&&p.children.length===1&&/^(STRONG|B)$/.test(c.tagName)&&c.textContent.trim()===tx&&!p.closest("table,li")){p.dataset.h=first?"1":"2";first=false}});
       let n=0;st.heads=[];doc.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach(h=>{h.id="h"+(n++);st.heads.push(h)});buildToc();return}
     if(k==="xlsx"){
       const wb=XLSX.read(me.buf.slice(0),{type:"array"});if(st.cur!==me)return;
