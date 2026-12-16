@@ -28,27 +28,41 @@
   <section class="screen" id="setTab" hidden>
     <header class="appbar"><h1 data-i="settings"></h1></header>
     <h3 class="grp" data-i="appearance"></h3>
-    <div class="card"><b data-i="theme"></b><div id="themeL" class="theme-grid"></div></div>
-    <button class="card rowbtn" id="langBtn"><span><b data-i="lang"></b><small id="langV"></small></span><span class="icb sm" data-ic="chev"></span></button>
+    <div class="sgroup">
+      <div class="sitem"><b data-i="theme"></b><div id="themeL" class="theme-grid"></div></div>
+      <button class="sitem rowbtn" id="langBtn"><span><b data-i="lang"></b><small id="langV"></small></span><span class="chev" data-ic="chev"></span></button>
+    </div>
     <h3 class="grp" data-i="readH"></h3>
-    <div class="card"><b data-i="fontT"></b><div id="fontChips" class="seg"></div><p class="prev" data-i="prevTxt"></p></div>
-    <div class="card"><div class="sl2"><b data-i="rts"></b><span id="rfsV"></span></div><input id="rfs" type="range" min="70" max="200" step="5" data-ia="rts"><p class="prev" data-i="prevTxt"></p></div>
-    <div class="card"><div class="sl2"><b data-i="cts"></b><span id="cfsV"></span></div><input id="cfs" type="range" min="70" max="200" step="5" data-ia="cts"><pre class="prevc" data-i="codePrev"></pre></div>
-    <label class="card rowbtn"><span><b data-i="lnT"></b><small data-i="lnS"></small></span><input class="sw" id="tgLn" type="checkbox"></label>
-    <label class="card rowbtn"><span><b data-i="wrapT"></b><small data-i="wrapS"></small></span><input class="sw" id="tgWrap" type="checkbox"></label>
-    <label class="card rowbtn"><span><b data-i="fullT"></b><small data-i="fullS"></small></span><input class="sw" id="tgFull" type="checkbox"></label>
+    <div class="sgroup">
+      <div class="sitem"><b data-i="fontT"></b><div id="fontChips" class="seg"></div><p class="prev" data-i="prevTxt"></p></div>
+      <div class="sitem"><div class="sl2"><b data-i="rts"></b><span id="rfsV"></span></div><input id="rfs" type="range" min="70" max="200" step="5" data-ia="rts"><p class="prev" data-i="prevTxt"></p></div>
+      <div class="sitem"><div class="sl2"><b data-i="cts"></b><span id="cfsV"></span></div><input id="cfs" type="range" min="70" max="200" step="5" data-ia="cts"><pre class="prevc" data-i="codePrev"></pre></div>
+      <label class="sitem rowbtn"><span><b data-i="lnT"></b><small data-i="lnS"></small></span><input class="sw" id="tgLn" type="checkbox"></label>
+      <label class="sitem rowbtn"><span><b data-i="wrapT"></b><small data-i="wrapS"></small></span><input class="sw" id="tgWrap" type="checkbox"></label>
+      <label class="sitem rowbtn"><span><b data-i="fullT"></b><small data-i="fullS"></small></span><input class="sw" id="tgFull" type="checkbox"></label>
+    </div>
     <h3 class="grp" data-i="editG"></h3>
-    <div class="card"><div class="sl2"><b data-i="ets"></b><span id="etsV"></span></div><input id="ets" type="range" min="70" max="200" step="5" data-ia="ets"><pre class="prevc" data-i="codePrev"></pre></div>
-    <label class="card rowbtn"><span><b data-i="openEditT"></b><small data-i="openEditS"></small></span><input class="sw" id="tgOpenEdit" type="checkbox"></label>
-    <label class="card rowbtn"><span><b data-i="fmtBarT"></b><small data-i="fmtBarS"></small></span><input class="sw" id="tgFmt" type="checkbox"></label>
-    <label class="card rowbtn"><span><b data-i="simpleT"></b><small data-i="simpleS"></small></span><input class="sw" id="tgSimple" type="checkbox"></label>
+    <div class="sgroup">
+      <div class="sitem"><div class="sl2"><b data-i="ets"></b><span id="etsV"></span></div><input id="ets" type="range" min="70" max="200" step="5" data-ia="ets"><pre class="prevc" data-i="codePrev"></pre></div>
+      <label class="sitem rowbtn"><span><b data-i="openEditT"></b><small data-i="openEditS"></small></span><input class="sw" id="tgOpenEdit" type="checkbox"></label>
+      <label class="sitem rowbtn"><span><b data-i="fmtBarT"></b><small data-i="fmtBarS"></small></span><input class="sw" id="tgFmt" type="checkbox"></label>
+      <label class="sitem rowbtn"><span><b data-i="simpleT"></b><small data-i="simpleS"></small></span><input class="sw" id="tgSimple" type="checkbox"></label>
+    </div>
     <h3 class="grp" data-i="dataH"></h3>
-    <div class="card"><b data-i="storT"></b><small id="storV"></small><small data-i="storS"></small>
-      <button class="btn tonal" id="clearSaved" data-i="clearSaved"></button>
-      <button class="btn danger" id="eraseAll" data-i="eraseT"></button></div>
+    <div class="sgroup">
+      <div class="sitem"><b data-i="storT"></b><small id="storV"></small><small data-i="storS"></small>
+        <div class="btn-row">
+          <button class="btn tonal" id="clearSaved" data-i="clearSaved"></button>
+          <button class="btn danger" id="eraseAll" data-i="eraseT"></button>
+        </div>
+      </div>
+    </div>
     <h3 class="grp" data-i="aboutH"></h3>
-    <div class="card"><b data-i="aboutT"></b><small id="verV"></small><p class="mute" data-i="aboutS"></p><p class="mute" data-i="priv"></p>
-      <button class="btn tonal" id="licBtn" data-i="licT"></button></div>
+    <div class="sgroup">
+      <div class="sitem"><b data-i="aboutT"></b><small id="verV"></small><p class="mute" data-i="aboutS"></p><p class="mute" data-i="priv"></p>
+        <button class="btn tonal inline-btn" id="licBtn" data-i="licT"></button>
+      </div>
+    </div>
   </section>
   <nav class="nav" id="nav">
     <button id="navHome" class="on"><span class="pill" data-ic="home"></span><span class="nl" data-i="navHome"></span></button>
