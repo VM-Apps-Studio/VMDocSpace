@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>VMDocSpace</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E7A94">
+<meta name="theme-color" content="#F6F8FC">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 </head>
@@ -13,9 +13,11 @@
   <section class="screen" id="home">
     <header class="appbar hero"><img class="logo" src="./icons/icon-192.png" alt=""><div><h1>VMDocSpace</h1><p data-i="tag"></p></div></header>
     <button class="btn filled xl" id="openBtn"><span data-ic="file"></span><span data-i="open"></span></button>
-    <button class="btn tonal" id="newBtn"><span data-ic="edit"></span><span data-i="newFile"></span></button>
-    <button class="btn tonal" id="foldBtn" hidden><span data-ic="folder"></span><span data-i="myFolders"></span></button>
-    <button class="btn tonal" id="sampleBtn" data-i="sample"></button>
+    <div class="qa-grid">
+      <button class="qa-btn" id="newBtn"><span class="icb" data-ic="edit"></span><span class="qal" data-i="newFile"></span></button>
+      <button class="qa-btn" id="foldBtn" hidden><span class="icb" data-ic="folder"></span><span class="qal" data-i="myFolders"></span></button>
+      <button class="qa-btn" id="sampleBtn"><span class="icb" data-ic="book"></span><span class="qal" data-i="sample"></span></button>
+    </div>
     <div class="sech"><h2 data-i="recents"></h2><button class="link" id="clearRecBtn" data-i="clear"></button></div>
     <ul id="recL" class="list"></ul>
   </section>
@@ -26,10 +28,10 @@
   <section class="screen" id="setTab" hidden>
     <header class="appbar"><h1 data-i="settings"></h1></header>
     <h3 class="grp" data-i="appearance"></h3>
-    <div class="card"><b data-i="theme"></b><div id="themeL" class="opts"></div></div>
-    <button class="card rowbtn" id="langBtn"><span><b data-i="lang"></b><small id="langV"></small></span><span data-ic="chev"></span></button>
+    <div class="card"><b data-i="theme"></b><div id="themeL" class="theme-grid"></div></div>
+    <button class="card rowbtn" id="langBtn"><span><b data-i="lang"></b><small id="langV"></small></span><span class="icb sm" data-ic="chev"></span></button>
     <h3 class="grp" data-i="readH"></h3>
-    <div class="card"><b data-i="fontT"></b><div id="fontChips" class="chips"></div><p class="prev" data-i="prevTxt"></p></div>
+    <div class="card"><b data-i="fontT"></b><div id="fontChips" class="seg"></div><p class="prev" data-i="prevTxt"></p></div>
     <div class="card"><div class="sl2"><b data-i="rts"></b><span id="rfsV"></span></div><input id="rfs" type="range" min="70" max="200" step="5" data-ia="rts"><p class="prev" data-i="prevTxt"></p></div>
     <div class="card"><div class="sl2"><b data-i="cts"></b><span id="cfsV"></span></div><input id="cfs" type="range" min="70" max="200" step="5" data-ia="cts"><pre class="prevc" data-i="codePrev"></pre></div>
     <label class="card rowbtn"><span><b data-i="lnT"></b><small data-i="lnS"></small></span><input class="sw" id="tgLn" type="checkbox"></label>
@@ -49,16 +51,20 @@
       <button class="btn tonal" id="licBtn" data-i="licT"></button></div>
   </section>
   <nav class="nav" id="nav">
-    <button id="navHome" class="on"><span class="pill" data-ic="home"></span><span data-i="navHome"></span></button>
-    <button id="navFav"><span class="pill" data-ic="star"></span><span data-i="favs"></span></button>
-    <button id="navSet"><span class="pill" data-ic="set"></span><span data-i="settings"></span></button>
+    <button id="navHome" class="on"><span class="pill" data-ic="home"></span><span class="nl" data-i="navHome"></span></button>
+    <button id="navFav"><span class="pill" data-ic="star"></span><span class="nl" data-i="favs"></span></button>
+    <button id="navSet"><span class="pill" data-ic="set"></span><span class="nl" data-i="settings"></span></button>
   </nav>
 </div>
 <main id="reader" hidden>
   <div class="bar" id="topbar"></div>
   <div class="finfo"><span data-ic="file"></span><span id="fname"></span><span class="dot" id="dirty" hidden></span></div>
   <div class="sbar" id="sbar" hidden>
-    <input id="q" type="search" data-iph="search" data-ia="search">
+    <div class="swrap">
+      <span class="sic" data-ic="search"></span>
+      <input id="q" type="search" data-iph="search" data-ia="search">
+      <button class="ib qx" id="qClear" type="button" data-ic="x" data-ia="clear" hidden></button>
+    </div>
     <span id="cnt" aria-live="polite">0</span>
     <button class="ib" id="prevBtn" data-ic="up" data-ia="prev"></button>
     <button class="ib" id="nextBtn" data-ic="down" data-ia="next"></button>
@@ -77,6 +83,7 @@
 </aside>
 <div class="sheet" id="sheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT">
+    <div class="shhandle" aria-hidden="true"></div>
     <div class="shh"><b id="shT"></b><button class="ib" id="shX" data-ic="x" data-ia="close"></button></div>
     <div id="shB"></div>
   </div>

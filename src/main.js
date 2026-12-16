@@ -65,16 +65,22 @@ function buildFbar(){
 $("fbar").addEventListener("pointerdown",e=>e.preventDefault());
 $("fbar").addEventListener("mousedown",e=>e.preventDefault());
 
+function syncThemeMeta(){
+  const m=document.querySelector('meta[name="theme-color"]');if(!m)return;
+  const dark=S.theme==="dark"||S.theme==="amoled"||(S.theme==="sys"&&matchMedia("(prefers-color-scheme:dark)").matches);
+  m.content=S.theme==="amoled"?"#000000":dark?"#0E1217":"#F6F8FC";
+}
 function applyUI(){
   const r=document.documentElement;r.lang=S.lang;
   if(S.theme==="sys")r.removeAttribute("data-theme");else r.setAttribute("data-theme",S.theme);
+  syncThemeMeta();
   r.style.setProperty("--fs",(18*S.rfs/100).toFixed(1)+"px");r.style.setProperty("--cfs",(14*S.cfs/100).toFixed(1)+"px");
   r.style.setProperty("--efs",(16*S.ets/100).toFixed(1)+"px");r.style.setProperty("--rd",FONTS[S.font]||FONTS.modern);
   document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
   document.querySelectorAll("[data-ia]").forEach(e=>e.setAttribute("aria-label",t(e.dataset.ia)));
   document.querySelectorAll("[data-iph]").forEach(e=>e.placeholder=t(e.dataset.iph));
   document.querySelectorAll("[data-ic]").forEach(e=>{e.innerHTML=ic(e.dataset.ic)});
-  $("themeL").innerHTML=THEMES.map(([v,i])=>`<button class="opt${S.theme===v?" on":""}" data-v="${v}">${ic(i)}<span>${esc(t(v))}</span>${S.theme===v?ic("check"):""}</button>`).join("");
+  $("themeL").innerHTML=THEMES.map(([v])=>`<button class="tcard${S.theme===v?" on":""}" data-v="${v}" aria-pressed="${S.theme===v}"><span class="swatch" data-t="${v}"></span><span>${esc(t(v))}</span></button>`).join("");
   $("fontChips").innerHTML=["classic","book","modern"].map(v=>`<button class="${S.font===v?"on":""}" data-v="${v}" style="font-family:${FONTS[v]}">${esc(t({classic:"fClassic",book:"fBook",modern:"fModern"}[v]))}</button>`).join("");
   $("langV").textContent=S.lang==="hi"?"हिन्दी":"English";
   $("rfs").value=S.rfs;$("rfsV").textContent=S.rfs+"%";$("cfs").value=S.cfs;$("cfsV").textContent=S.cfs+"%";$("ets").value=S.ets;$("etsV").textContent=S.ets+"%";
@@ -279,7 +285,7 @@ function openMenu(){
   const r=st.cur;if(!r)return;const k=kind(),c=CAPS[k]||{},editing=mode==="edit";
   openSheet(r.name,b=>{
     b.className="menu";
-    const add=(icon,label,fn,fill)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`${ic(icon,fill)}<span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
+    const add=(icon,label,fn,fill)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon,fill)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
     add("star",t("star"),toggleFav,r.fav);
     if(k!=="pdf"&&k!=="image"){
       const key=editing?"ets":(k==="code"||k==="json")?"cfs":"rfs",row=document.createElement("div");row.className="step";
@@ -319,7 +325,7 @@ function openToc(){
   }else $("toc").hidden=true;
 }
 function toggleSearch(){const s=$("sbar");s.hidden=!s.hidden;if(!s.hidden)$("q").focus();else closeSearchAll()}
-function closeSearchAll(){closeSearch(false);eh={q:"",pos:[],i:0}}
+function closeSearchAll(){closeSearch(false);$("qClear").hidden=true;eh={q:"",pos:[],i:0}}
 function editFind(q){
   eh={q,pos:[],i:0};
   if(q&&ed){const a=ed.getText().toLowerCase(),lq=q.toLowerCase();let i=a.indexOf(lq);while(i>=0&&eh.pos.length<5000){eh.pos.push(i);i=a.indexOf(lq,i+lq.length)}}
@@ -358,11 +364,11 @@ addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer&&e.dataTransfer.files.length)openFiles([...e.dataTransfer.files])});
 
 /* ---------- events: settings ---------- */
-$("themeL").onclick=e=>{const b=e.target.closest(".opt");if(b)setS("theme",b.dataset.v)};
+$("themeL").onclick=e=>{const b=e.target.closest(".tcard");if(b)setS("theme",b.dataset.v)};
 $("fontChips").onclick=e=>{const b=e.target.closest("button");if(b)setS("font",b.dataset.v)};
 $("langBtn").onclick=()=>openSheet(t("lang"),b=>{
   const l=document.createElement("div");l.className="opts";
-  [["en","English"],["hi","हिन्दी"]].forEach(([v,n])=>{const o=document.createElement("button");o.className="opt"+(S.lang===v?" on":"");o.innerHTML=`<span>${n}</span>${S.lang===v?ic("check"):""}`;o.onclick=()=>{closeSheet();setS("lang",v);renderHome();if(st.cur&&mode==="read"){const y=scrollY;render();scrollTo(0,y)}};l.append(o)});
+  [["en","English"],["hi","हिन्दी"]].forEach(([v,n])=>{const o=document.createElement("button");o.className="opt"+(S.lang===v?" on":"");o.innerHTML=`<span>${n}</span>${S.lang===v?`<span class="chk">${ic("check")}</span>`:""}`;o.onclick=()=>{closeSheet();setS("lang",v);renderHome();if(st.cur&&mode==="read"){const y=scrollY;render();scrollTo(0,y)}};l.append(o)});
   b.append(l);
 });
 $("rfs").oninput=e=>setS("rfs",+e.target.value);$("cfs").oninput=e=>setS("cfs",+e.target.value);$("ets").oninput=e=>setS("ets",+e.target.value);
@@ -386,7 +392,8 @@ addEventListener("hashchange",()=>{
   if(location.hash!=="#reader"&&!$("reader").hidden){if(isDirty()){location.hash="reader";requestClose()}else toHome()}
 });
 $("sxBtn").onclick=closeSearchAll;
-$("q").oninput=e=>{const q=e.target.value.trim();if(mode==="edit")editFind(q);else if(kind()==="pdf")pdfSearch(q);else search(q)};
+$("qClear").onclick=()=>{const q=$("q");q.value="";$("qClear").hidden=true;if(mode==="edit")editFind("");else if(kind()==="pdf")pdfSearch("");else search("");q.focus()};
+$("q").oninput=e=>{$("qClear").hidden=!e.target.value;const q=e.target.value.trim();if(mode==="edit")editFind(q);else if(kind()==="pdf")pdfSearch(q);else search(q)};
 $("q").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doStep(e.shiftKey?-1:1)}};
 $("nextBtn").onclick=()=>doStep(1);$("prevBtn").onclick=()=>doStep(-1);
 $("tocX").onclick=()=>$("toc").hidden=true;$("tocAll").onclick=toggleAll;

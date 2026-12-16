@@ -15,7 +15,7 @@ export function showFolders({mode,defaultName="",onFile,onSaveHere}){
     if(!saved.length){const p=document.createElement("p");p.className="shmsg";p.textContent=t("foldersEmpty");b.append(p)}
     saved.forEach((f,i)=>{
       const row=document.createElement("div");row.className="frow";
-      const open=document.createElement("button");open.className="opt";open.innerHTML=`${ic("folder")}<span>${esc(f.name)}</span>`;
+      const open=document.createElement("button");open.className="opt";open.innerHTML=`<span class="icb">${ic("folder")}</span><span>${esc(f.name)}</span>`;
       open.onclick=()=>browse(b,f,f.docId,f.name,[]);
       const rm=document.createElement("button");rm.className="ib";rm.setAttribute("aria-label",t("remove"));rm.innerHTML=ic("x");
       rm.onclick=()=>{saved.splice(i,1);store(saved);listView(b)};
@@ -36,7 +36,7 @@ export function showFolders({mode,defaultName="",onFile,onSaveHere}){
     const box=document.createElement("div");box.className="fbox";
     for(const it of list){
       const o=document.createElement("button");o.className="opt";
-      o.innerHTML=`${ic(it.dir?"folder":"file")}<span>${esc(it.name)}</span>${it.dir?"":`<small>${fmtSize(it.size||0)}</small>`}`;
+      o.innerHTML=`<span class="icb">${ic(it.dir?"folder":"file")}</span><span>${esc(it.name)}</span>${it.dir?"":`<small>${fmtSize(it.size||0)}</small>`}`;
       if(it.dir)o.onclick=()=>{stack.push({docId,name});browse(b,f,it.docId,it.name,stack)};
       else if(mode==="open")o.onclick=async()=>{closeSheet();try{const file=await openUri(it.uri);if(file)onFile(file)}catch(e){toast(t("openErr"))}};
       else o.disabled=true;
@@ -46,6 +46,7 @@ export function showFolders({mode,defaultName="",onFile,onSaveHere}){
     if(mode==="save"){
       const inp=document.createElement("input");inp.className="finput";inp.value=defaultName;inp.setAttribute("aria-label",t("fileName"));
       b.append(inp,mkBtn(t("saveHere"),"btn filled",()=>{const fileName=inp.value.trim()||defaultName;closeSheet();onSaveHere({tree:f.uri,docId,fileName})}));
+      requestAnimationFrame(()=>{inp.focus();const d=inp.value.lastIndexOf(".");inp.setSelectionRange(0,d>0?d:inp.value.length)});
     }
   }
 }
