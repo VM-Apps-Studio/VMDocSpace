@@ -13,7 +13,7 @@ import {renderMarkdown} from "./viewers/markdown.js";
 import {renderOther} from "./viewers/index.js";
 import {zoomPdf,pgSpy,jump,pdfSearch,closePdf} from "./viewers/pdf.js";
 import {zoomImage} from "./viewers/image.js";
-import {initNative,setImmersive,isNative,pickFiles,printPdf,createInFolder,writeText} from "./native.js";
+import {initNative,setImmersive,isNative,pickFiles,printPdf,createInFolder,writeText,checkForUpdates,installUpdate} from "./native.js";
 import {openSheet,closeSheet,ask,ask3,mkBtn} from "./ui.js";
 import {renderBar} from "./toolbar.js";
 import {createEditor} from "./editor/editor.js";
@@ -383,6 +383,29 @@ $("eraseAll").onclick=async()=>{
   try{await dbClear()}catch(e){}
   try{localStorage.removeItem("vmds");localStorage.removeItem("vmfolders")}catch(e){}
   Object.assign(S,DEFAULTS);applyUI();renderHome();refreshStorage();toast(t("done"));
+};
+$("updBtn").onclick=async()=>{
+  if(!isNative()){toast(t("updNone"));return}
+  toast(t("updChecking"));
+  try{
+    const info=await checkForUpdates();
+    if(info&&info.updateAvailable){
+      openSheet(t("updAvail"),b=>{
+        const p=document.createElement("p");p.className="shmsg";
+        p.textContent=`v${info.currentVersionName} → v${info.latestVersionName}`+(info.notes?"\n"+info.notes:"");
+        p.style.whiteSpace="pre-line";
+        b.append(p,mkBtn(t("updNow"),"btn filled",async()=>{
+          closeSheet();
+          try{
+            const r=await installUpdate(info.downloadUrl,`VMDocSpace-v${info.latestVersionName}.apk`);
+            toast(t(r&&r.status==="permission_required"?"updPerm":"updStarted"));
+          }catch(e){toast(t("updErr"))}
+        }));
+      });
+    }else{
+      toast(`${t("updNone")} (v${(info&&info.currentVersionName)||VERSION})`);
+    }
+  }catch(e){toast(t("updErr"))}
 };
 $("licBtn").onclick=()=>openSheet(t("licT"),b=>{const u=document.createElement("ul");u.className="lic";u.innerHTML=LICENSES.map(([n,l])=>`<li>${esc(n)}<small>${esc(l)}</small></li>`).join("");b.append(u)});
 $("shX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};

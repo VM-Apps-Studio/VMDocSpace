@@ -408,6 +408,52 @@ public class FileIntentPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void checkForUpdates(PluginCall call) {
+        AppUpdateChecker.checkForUpdates(getContext(), new AppUpdateChecker.UpdateCallback() {
+            @Override
+            public void onResult(AppUpdateChecker.UpdateInfo info) {
+                JSObject r = new JSObject();
+                r.put("updateAvailable", info.updateAvailable);
+                r.put("currentVersionCode", info.currentVersionCode);
+                r.put("currentVersionName", info.currentVersionName);
+                r.put("latestVersionCode", info.latestVersionCode);
+                r.put("latestVersionName", info.latestVersionName);
+                r.put("downloadUrl", info.downloadUrl);
+                r.put("notes", info.notes);
+                call.resolve(r);
+            }
+            @Override
+            public void onError(String message) {
+                call.reject(message);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String url = call.getString("downloadUrl");
+        String fileName = call.getString("fileName", "VMDocSpace-update.apk");
+        AppUpdateChecker.downloadAndInstall(getActivity(), url, fileName, new AppUpdateChecker.InstallCallback() {
+            @Override
+            public void onStarted() {
+                JSObject r = new JSObject();
+                r.put("status", "started");
+                call.resolve(r);
+            }
+            @Override
+            public void onPermissionRequired() {
+                JSObject r = new JSObject();
+                r.put("status", "permission_required");
+                call.resolve(r);
+            }
+            @Override
+            public void onError(String message) {
+                call.reject(message);
+            }
+        });
+    }
+
+    @PluginMethod
     public void printPdf(PluginCall call) {
         final String title = call.getString("title", "VMDocSpace");
         getActivity().runOnUiThread(() -> {

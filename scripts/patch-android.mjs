@@ -16,7 +16,7 @@ const pkg = cfg.appId;
 // 1. Java sources
 const javaDir = path.join(android, "app/src/main/java", ...pkg.split("."));
 fs.mkdirSync(javaDir, { recursive: true });
-for (const f of ["MainActivity.java", "FileIntentPlugin.java"]) {
+for (const f of ["MainActivity.java", "FileIntentPlugin.java", "AppUpdateChecker.java"]) {
   const src = fs.readFileSync(path.join(root, "android-native", f), "utf8").replaceAll("__PACKAGE__", pkg);
   fs.writeFileSync(path.join(javaDir, f), src);
 }
@@ -79,7 +79,23 @@ if (!/android:launchMode=/.test(man)) {
 if (!/android:windowSoftInputMode=/.test(man)) {
   man = man.replace(/(<activity\b)/, '$1 android:windowSoftInputMode="adjustResize"');
 }
+// 2b. Ensure INTERNET and REQUEST_INSTALL_PACKAGES permissions for in-app updates
+for (const perm of ["android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"]) {
+  if (!man.includes(perm)) {
+    man = man.replace(/<application\b/, `<uses-permission android:name="${perm}" />\n    <application`);
+  }
+}
 fs.writeFileSync(manPath, man);
+
+// 2c. Ensure FileProvider exposes cache/updates/ for APK installer
+const fpPath = path.join(android, "app/src/main/res/xml/file_paths.xml");
+if (fs.existsSync(fpPath)) {
+  let fp = fs.readFileSync(fpPath, "utf8");
+  if (!fp.includes('path="updates/"')) {
+    fp = fp.replace("</paths>", '    <cache-path name="vmds_updates" path="updates/" />\n</paths>');
+    fs.writeFileSync(fpPath, fp);
+  }
+}
 
 // 3. App icon (adaptive icon + legacy icons)
 const resSrc = path.join(root, "android-res");

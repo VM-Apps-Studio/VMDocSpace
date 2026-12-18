@@ -1,0 +1,106 @@
+name: Publish Release to vm-app-releases
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: "Release notes (optional)"
+        required: false
+        default: "Bug fixes and improvements"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      APP_KEY: VMDocSpace
+      RELEASES_REPO: VM-Apps-Studio/vm-app-releases
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build web assets & prepare Android
+        run: |
+          npm install
+          npm run build
+          [ -d android ] || npx cap add android
+          node scripts/patch-android.mjs
+          npx cap sync android
+          chmod +x android/gradlew
+
+      - name: Read version info
+        id: ver
+        run: |
+          VC=$(grep -oE 'versionCode[[:space:]]+[0-9]+' android/app/build.gradle | head -n1 | awk '{print $2}')
+          VN=$(grep -oE 'versionName[[:space:]]+"[^"]+"' android/app/build.gradle | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version_code=${VC:-1}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VN:-0.9.1}" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Prepare APK asset
+        run: |
+          APK_NAME="${APP_KEY}-v${{ steps.ver.outputs.version_name }}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
+      - name: Publish APK & update versions.json
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          NOTES: ${{ github.event.inputs.release_notes || 'New release available' }}
+          VC: ${{ steps.ver.outputs.version_code }}
+          VN: ${{ steps.ver.outputs.version_name }}
+        run: |
+          TAG="${APP_KEY}-v${VN}"
+          DOWNLOAD_URL="https://github.com/${RELEASES_REPO}/releases/download/${TAG}/${APK_NAME}"
+
+          # Create or replace release asset in shared public releases repo
+          if gh release view "$TAG" -R "$RELEASES_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_NAME" -R "$RELEASES_REPO" --clobber
+          else
+            gh release create "$TAG" "$APK_NAME" -R "$RELEASES_REPO" --title "${APP_KEY} v${VN}" --notes "$NOTES"
+          fi
+
+          # Clone shared repo and update versions.json
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" releases-repo
+          cd releases-repo
+          python3 - << 'PY'
+          import json, os, datetime
+          path = "versions.json"
+          data = {}
+          if os.path.exists(path):
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      data = json.load(f)
+              except Exception:
+                  data = {}
+          app_key = os.environ["APP_KEY"]
+          entry = {
+              "versionCode": int(os.environ["VC"]),
+              "versionName": os.environ["VN"],
+              "downloadUrl": f"https://github.com/{os.environ['RELEASES_REPO']}/releases/download/{app_key}-v{os.environ['VN']}/{os.environ['APK_NAME']}",
+              "notes": os.environ["NOTES"],
+              "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          data[app_key] = entry
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+          git config user.name "VM Apps Bot"
+          git config user.email "bot@vm-apps-studio.local"
+          git add versions.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(${APP_KEY}): release v${VN} (code ${VC})"
+            git push origin main
+          fi
