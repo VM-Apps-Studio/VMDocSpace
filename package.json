@@ -31,7 +31,7 @@
     "dompurify": "3.0.6",
     "highlight.js": "11.13.0",
     "jszip": "3.10.1",
-    "mammoth": "1.6.0",
+    "mammoth": "1.13.1",
     "marked": "18.4.2",
     "pdfjs-dist": "3.11.174",
     "xlsx": "0.18.5"
