@@ -32,7 +32,7 @@
     "highlight.js": "11.9.0",
     "jszip": "3.10.1",
     "mammoth": "1.6.0",
-    "marked": "4.3.0",
+    "marked": "18.4.2",
     "pdfjs-dist": "3.11.174",
     "xlsx": "0.18.5"
   },
