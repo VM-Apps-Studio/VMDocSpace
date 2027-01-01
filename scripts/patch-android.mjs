@@ -109,15 +109,17 @@ const copyDir = (a, b) => {
 };
 if (fs.existsSync(resSrc)) copyDir(resSrc, resDst);
 
-// 4. Fixed debug signing key, so every new APK can be installed over the previous one
+// 4. Release & debug signing configs (uses GitHub Release secrets when present, else persistent fallback)
 const ksSrc = path.join(root, "android-native/vmdocspace-debug.keystore");
 const hasKs = fs.existsSync(ksSrc);
 if (hasKs) fs.copyFileSync(ksSrc, path.join(android, "app/vmdocspace-debug.keystore"));
-else console.warn("WARNING: android-native/vmdocspace-debug.keystore is missing, building with a random debug key.");
+const relKsPath = path.join(android, "app/vmdocspace-release.keystore");
+const hasRelKs = fs.existsSync(relKsPath);
 const gradlePath = path.join(android, "app/build.gradle");
 let gr = fs.readFileSync(gradlePath, "utf8");
-if (hasKs && !gr.includes("vmdocspace-debug.keystore")) {
-  gr = gr.replace(/(\nandroid\s*\{)/, `$1
+if (!gr.includes("VMDS_SIGNING_CONFIGURED")) {
+  const signingBlock = `
+    // VMDS_SIGNING_CONFIGURED
     signingConfigs {
         debug {
             storeFile file("vmdocspace-debug.keystore")
@@ -125,7 +127,17 @@ if (hasKs && !gr.includes("vmdocspace-debug.keystore")) {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
-    }`);
+        release {
+            storeFile file(System.getenv("KEYSTORE_PATH") ?: "${hasRelKs ? "vmdocspace-release.keystore" : "vmdocspace-debug.keystore"}")
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "android"
+            keyAlias System.getenv("KEY_ALIAS") ?: "androiddebugkey"
+            keyPassword System.getenv("KEY_PASSWORD") ?: "android"
+        }
+    }`;
+  gr = gr.replace(/(\nandroid\s*\{)/, `$1${signingBlock}`);
+  if (/release\s*\{[^}]*\}/.test(gr)) {
+    gr = gr.replace(/(release\s*\{)/, `$1\n            debuggable false\n            signingConfig signingConfigs.release`);
+  }
   fs.writeFileSync(gradlePath, gr);
 }
 

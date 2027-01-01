@@ -15,15 +15,33 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: npm install
-      - run: npm run build
-      - run: '[ -d android ] || npx cap add android'
-      - run: node scripts/patch-android.mjs
-      - run: npx cap sync android
-      - run: chmod +x android/gradlew
-      - run: ./gradlew assembleDebug
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build web assets & prepare Android
+        run: |
+          npm install
+          npm run build
+          [ -d android ] || npx cap add android
+      - name: Decode release keystore (if configured)
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > android/app/vmdocspace-release.keystore
+            echo "KEYSTORE_PATH=vmdocspace-release.keystore" >> "$GITHUB_ENV"
+          fi
+      - name: Patch & sync Android project
+        run: |
+          node scripts/patch-android.mjs
+          npx cap sync android
+          chmod +x android/gradlew
+      - name: Build Release APK
         working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
       - uses: actions/upload-artifact@v6
         with:
-          name: VMDocSpace-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: VMDocSpace-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
