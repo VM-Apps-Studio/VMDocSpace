@@ -41,3 +41,4 @@ export const printPdf=title=>FileIntent.printPdf({title});
 export const writeBase64=(uri,data)=>FileIntent.writeBase64({uri,data});
 export const checkForUpdates=()=>FileIntent.checkForUpdates();
 export const installUpdate=(downloadUrl,fileName)=>FileIntent.installUpdate({downloadUrl,fileName});
+export const addUpdateProgressListener=cb=>FileIntent.addListener("updateProgress",cb);

@@ -18,7 +18,15 @@
       <button class="qa-btn" id="foldBtn" hidden><span class="icb" data-ic="folder"></span><span class="qal" data-i="myFolders"></span></button>
       <button class="qa-btn" id="sampleBtn"><span class="icb" data-ic="book"></span><span class="qal" data-i="sample"></span></button>
     </div>
-    <div class="sech"><h2 data-i="recents"></h2><button class="link" id="clearRecBtn" data-i="clear"></button></div>
+    <div class="hsearch">
+      <div class="swrap">
+        <span class="sic" data-ic="search"></span>
+        <input id="hfq" type="search" data-iph="searchFiles" data-ia="searchFiles">
+        <button class="ib qx" id="hfqClear" type="button" data-ic="x" data-ia="clear" hidden></button>
+      </div>
+    </div>
+    <div class="fchips" id="hFilter" role="tablist"></div>
+    <div class="sech"><h2 data-i="recents"></h2><div class="secha"><button class="link" id="sortBtn"></button><button class="link" id="clearRecBtn" data-i="clear"></button></div></div>
     <ul id="recL" class="list"></ul>
   </section>
   <section class="screen" id="favTab" hidden>
@@ -75,7 +83,8 @@
 </div>
 <main id="reader" hidden>
   <div class="bar" id="topbar"></div>
-  <div class="finfo"><span data-ic="file"></span><span id="fname"></span><span class="dot" id="dirty" hidden></span></div>
+  <div class="rprog" id="rprog" aria-hidden="true"><i id="rprogBar"></i></div>
+  <div class="finfo"><span data-ic="file"></span><span id="fname"></span><span class="rtime" id="rtime" hidden></span><span class="dot" id="dirty" hidden></span></div>
   <div class="sbar" id="sbar" hidden>
     <div class="swrap">
       <span class="sic" data-ic="search"></span>

@@ -91,8 +91,8 @@ fs.writeFileSync(manPath, man);
 const fpPath = path.join(android, "app/src/main/res/xml/file_paths.xml");
 if (fs.existsSync(fpPath)) {
   let fp = fs.readFileSync(fpPath, "utf8");
-  if (!fp.includes('path="updates/"')) {
-    fp = fp.replace("</paths>", '    <cache-path name="vmds_updates" path="updates/" />\n</paths>');
+  if (!fp.includes('name="vmds_updates_files"')) {
+    fp = fp.replace("</paths>", '    <files-path name="vmds_updates_files" path="updates/" />\n</paths>');
     fs.writeFileSync(fpPath, fp);
   }
 }

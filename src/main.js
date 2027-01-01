@@ -12,8 +12,8 @@ import {SAMPLE} from "./sample.js";
 import {renderMarkdown} from "./viewers/markdown.js";
 import {renderOther} from "./viewers/index.js";
 import {zoomPdf,pgSpy,jump,pdfSearch,closePdf} from "./viewers/pdf.js";
-import {zoomImage} from "./viewers/image.js";
-import {initNative,setImmersive,isNative,pickFiles,printPdf,createInFolder,writeText,checkForUpdates,installUpdate} from "./native.js";
+import {zoomImage,closeImage} from "./viewers/image.js";
+import {initNative,setImmersive,isNative,pickFiles,openUri,printPdf,createInFolder,writeText,checkForUpdates,installUpdate,addUpdateProgressListener} from "./native.js";
 import {openSheet,closeSheet,ask,ask3,mkBtn} from "./ui.js";
 import {renderBar} from "./toolbar.js";
 import {createEditor} from "./editor/editor.js";
@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.1";
+const VERSION="0.9.4";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -38,19 +38,36 @@ const FB=[
   {k:"fIn",icon:"indent",fn:e=>C.indent(e,1)},{k:"fOut",icon:"outdent",fn:e=>C.indent(e,-1)},
   {k:"undo",icon:"undo",fn:e=>e.undo()},{k:"redo",icon:"redo",fn:e=>e.redo()}
 ];
-let pt,dt,tab="home",mode="read",ed=null,oed=null,eh={q:"",pos:[],i:0};
+let pt,dt,tab="home",mode="read",ed=null,oed=null,eh={q:"",pos:[],i:0},hFilt="all",hSort="recent",hQ="";
 loadSettings();
 
 /* ---------- helpers ---------- */
 const isTextKind=k=>TEXT_KINDS.includes(k);
 const isDirty=()=>!!st.cur&&(!!st.cur.officeDirty||(st.cur.saved!==undefined&&st.cur.text!==st.cur.saved));
-const toDb=r=>{const o={...r};delete o.officeDirty;if(r.saved!==undefined){o.text=r.saved;if(r.text!==r.saved)o.draft=r.text;else delete o.draft;delete o.saved}return o};
+const toDb=r=>{const o={...r};delete o.officeDirty;if(isNative()&&r.uri&&BINARY.includes(kindOf(r.name)))o.buf=null;if(r.saved!==undefined){o.text=r.saved;if(r.text!==r.saved)o.draft=r.text;else delete o.draft;delete o.saved}return o};
 function persist(){
   const r=st.cur;if(!r)return;
   if(r.id.startsWith("new-")&&!r.uri&&!r.text)return;
   dbPut(toDb(r)).catch(()=>{});
 }
 function updDirty(){const d=isDirty();$("dirty").hidden=!d;const b=$("bSave");if(b)b.classList.toggle("on",d)}
+function updProgress(){
+  const bar=$("rprogBar");if(!bar)return;
+  const max=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+  const pct=max>0?Math.min(100,Math.max(0,(scrollY/max)*100)):0;
+  bar.style.width=pct.toFixed(1)+"%";
+}
+function updReadingTime(r){
+  const el=$("rtime");if(!el)return;
+  const k=kindOf(r.name);
+  if(isTextKind(k)&&r.text){
+    const words=(r.text.trim().match(/\S+/g)||[]).length;
+    const mins=Math.max(1,Math.round(words/200));
+    el.textContent=`${mins} ${t("minRead")}`;el.hidden=words<30;
+  }else{
+    el.hidden=true;
+  }
+}
 
 /* ---------- settings ---------- */
 function buildFbar(){
@@ -86,6 +103,7 @@ function applyUI(){
   $("rfs").value=S.rfs;$("rfsV").textContent=S.rfs+"%";$("cfs").value=S.cfs;$("cfsV").textContent=S.cfs+"%";$("ets").value=S.ets;$("etsV").textContent=S.ets+"%";
   $("tgLn").checked=S.ln;$("tgWrap").checked=S.wrap;$("tgFull").checked=S.full;$("tgOpenEdit").checked=S.openEdit;$("tgFmt").checked=S.fmtBar;$("tgSimple").checked=S.simple;
   $("verV").textContent="v"+VERSION;$("foldBtn").hidden=!isNative();
+  renderHomeControls();
   buildFbar();$("fbar").hidden=!(mode==="edit"&&(oed&&oed.tools?true:S.fmtBar));
   if(st.cur)renderTopBar();
 }
@@ -103,21 +121,72 @@ function showTab(n){
   if(n==="set")refreshStorage();else renderHome();
 }
 
-/* ---------- home: recents and favorites ---------- */
-async function renderHome(){
-  let a=[];try{a=await dbAll()}catch(e){}
-  a.sort((x,y)=>y.opened-x.opened);
-  fill($("favL"),a.filter(r=>r.fav),"noFavs");fill($("recL"),a.slice(0,30),"noRecents");
+/* ---------- home: recents, favorites, search, filter & sort ---------- */
+const FILTS=[["all","fAll"],["md","fMd"],["pdf","fPdf"],["office","fOffice"],["code","fCode"],["image","fImg"]];
+const SORTS=["recent","name","size"];
+const matchFilt=r=>{
+  if(hFilt==="all")return true;
+  const k=kindOf(r.name);
+  if(hFilt==="md")return k==="md"||k==="txt";
+  if(hFilt==="pdf")return k==="pdf";
+  if(hFilt==="office")return k==="docx"||k==="xlsx"||k==="pptx";
+  if(hFilt==="code")return k==="code"||k==="json"||k==="csv";
+  if(hFilt==="image")return k==="image";
+  return true;
+};
+function renderHomeControls(){
+  const fc=$("hFilter");
+  if(fc){
+    fc.innerHTML=FILTS.map(([v,k])=>`<button type="button" class="fchip${hFilt===v?" on":""}" data-f="${v}" role="tab" aria-selected="${hFilt===v}">${esc(t(k))}</button>`).join("");
+  }
+  const sb=$("sortBtn");
+  if(sb)sb.textContent=t({recent:"sortRecent",name:"sortName",size:"sortSize"}[hSort]||"sortRecent");
 }
-function fill(ul,a,empty){
+function openRowMenu(r){
+  openSheet(r.name,b=>{
+    b.className="menu";
+    const add=(icon,label,fn,fill)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon,fill)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
+    add("star",t(r.fav?"unfav":"star"),async()=>{r.fav=!r.fav;try{await dbPut(toDb(r))}catch(e){}renderHome()},r.fav);
+    add("info",t("fileInfo"),()=>{
+      const k=kindOf(r.name);
+      openSheet(t("fileInfo"),ib=>{
+        ib.className="info";
+        const rows=[[t("nameL"),r.name],[t("typeL"),extOf(r.name).toUpperCase()],[t("sizeL"),fmtSize(r.size||0)],[t("locL"),r.uri?t("onPhone"):t("inApp")]];
+        rows.forEach(([a,v])=>{const p=document.createElement("p");p.innerHTML=`<b>${esc(a)}</b>: ${esc(v)}`;ib.append(p)});
+      });
+    });
+    add("trash",t("remove"),async()=>{try{await dbDel(r.id)}catch(e){}renderHome()});
+  });
+}
+async function renderHome(){
+  renderHomeControls();
+  let a=[];try{a=await dbAll()}catch(e){}
+  const favs=a.filter(r=>r.fav).sort((x,y)=>y.opened-x.opened);
+  fill($("favL"),favs,"noFavs",true);
+  let rec=a.filter(matchFilt);
+  if(hQ){const lq=hQ.toLowerCase();rec=rec.filter(r=>r.name.toLowerCase().includes(lq))}
+  if(hSort==="name")rec.sort((x,y)=>x.name.localeCompare(y.name));
+  else if(hSort==="size")rec.sort((x,y)=>(y.size||0)-(x.size||0));
+  else rec.sort((x,y)=>y.opened-x.opened);
+  fill($("recL"),rec.slice(0,50),"noRecents",false);
+}
+function fill(ul,a,empty,isFav){
   ul.innerHTML="";
-  if(!a.length){ul.innerHTML=`<li class="empty">${esc(t(empty))}</li>`;return}
+  if(!a.length){
+    if(isFav){
+      ul.innerHTML=`<li class="empty-box"><div class="empty-ic">${ic("star")}</div><p>${esc(t(empty))}</p><button type="button" class="btn tonal" id="favHomeBtn">${esc(t("goHome"))}</button></li>`;
+      const fb=ul.querySelector("#favHomeBtn");if(fb)fb.onclick=()=>showTab("home");
+    }else{
+      ul.innerHTML=`<li class="empty">${esc(t(empty))}</li>`;
+    }
+    return;
+  }
   for(const r of a){
     const li=document.createElement("li");li.className="row";
-    li.innerHTML=`<button class="rb"><span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button><button class="ib st" aria-pressed="${!!r.fav}" aria-label="${esc(t("star"))}">${ic("star",r.fav)}</button><button class="ib rm2" aria-label="${esc(t("remove"))}">${ic("trash")}</button>`;
+    const starTag=r.fav?`<span class="fstar" aria-hidden="true">${ic("star",true)}</span>`:"";
+    li.innerHTML=`<button class="rb"><span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${starTag}<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`;
     li.querySelector(".rb").onclick=()=>{r.opened=Date.now();openRecord(r)};
-    li.querySelector(".st").onclick=async()=>{r.fav=!r.fav;try{await dbPut(r)}catch(e){}renderHome()};
-    li.querySelector(".rm2").onclick=async()=>{try{await dbDel(r.id)}catch(e){}renderHome()};
+    li.querySelector(".mv").onclick=()=>openRowMenu(r);
     ul.append(li);
   }
 }
@@ -130,7 +199,7 @@ async function openFiles(fl){
     if(f.size>52428800){toast(`${f.name} ${t("big2")}`);continue}
     let text="",buf=null;
     try{if(BINARY.includes(k))buf=await f.arrayBuffer();else{if(f.size>5242880){toast(`${f.name} ${t("big")}`);continue}text=await f.text()}}catch(e){toast(`${t("readErr")} ${f.name}`);continue}
-    const uri=f.vmUri||null,id=uri||f.name+"|"+f.size;let old=null;try{old=await dbGet(id)}catch(e){}
+    const uri=f.vmUri||null,id=uri||"web|"+f.name;let old=null;try{old=await dbGet(id)}catch(e){}
     last={id,name:f.name,size:f.size,text,buf,uri,opened:Date.now(),fav:old?!!old.fav:false,pos:old?old.pos||0:0};
     if(isTextKind(k))last.saved=text;
     if(old&&old.draft!=null&&old.draft!==text)last.draft=old.draft;
@@ -139,7 +208,16 @@ async function openFiles(fl){
   if(last)openRecord(last);
 }
 async function openRecord(r,opts={}){
-  if(isTextKind(kindOf(r.name))){
+  const k=kindOf(r.name);
+  if(BINARY.includes(k)&&!r.buf&&r.uri&&isNative()){
+    try{
+      const f=await openUri(r.uri);
+      if(!f)throw new Error("missing");
+      r.buf=await f.arrayBuffer();
+      r.size=f.size||r.size;
+    }catch(e){toast(t("reopenErr"));return}
+  }
+  if(isTextKind(k)){
     r.saved=r.text;
     if(r.draft!=null&&r.draft!==r.text){
       if(await ask(t("restoreT"),t("restoreM"),t("restoreYes"))){r.text=r.draft;opts={...opts,edit:true}}
@@ -155,7 +233,7 @@ function enterFocus(){document.body.classList.add("focus");document.body.classLi
 function leaveFocus(){const was=document.body.classList.contains("focus");document.body.classList.remove("focus","showbar");$("exitRead").hidden=true;if(was)setImmersive(false)}
 function show(rec,opts={}){
   cleanupEditor();resetTz();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
-  $("fname").textContent=rec.name;updDirty();render();renderTopBar();
+  $("fname").textContent=rec.name;updReadingTime(rec);updProgress();updDirty();render();renderTopBar();
   const k=kind(),c=CAPS[k]||{};
   if(c.edit&&(opts.edit||S.openEdit))startEdit();else if(S.full&&(k==="md"||k==="txt"))enterFocus();
   if(location.hash!=="#reader")location.hash="reader";
@@ -163,7 +241,7 @@ function show(rec,opts={}){
   $("resume").hidden=!(rec.pos>300)||mode==="edit";
 }
 function render(){
-  const doc=$("doc");doc.innerHTML="";doc.className="md";closePdf();st.heads=[];st.hits=[];closeSearch(true);
+  const doc=$("doc");doc.innerHTML="";doc.className="md";closePdf();closeImage();st.heads=[];st.hits=[];closeSearch(true);
   if(kind()==="md")renderMarkdown(doc);else renderOther(doc);
   buildToc();
 }
@@ -275,7 +353,7 @@ async function requestClose(){
   if(location.hash==="#reader")history.back();else toHome();
 }
 function toHome(){
-  cleanupEditor();st.cur=null;closePdf();$("pgbar").hidden=true;leaveFocus();$("toc").hidden=true;
+  cleanupEditor();st.cur=null;closePdf();closeImage();$("pgbar").hidden=true;leaveFocus();$("toc").hidden=true;
   closeSearch(true);$("reader").hidden=true;$("app").hidden=false;showTab(tab);
 }
 
@@ -359,6 +437,10 @@ $("clearRecBtn").onclick=async()=>{
   try{for(const r of await dbAll())if(!r.fav)await dbDel(r.id)}catch(e){}
   renderHome();
 };
+$("hFilter").onclick=e=>{const b=e.target.closest(".fchip");if(!b)return;hFilt=b.dataset.f;renderHome()};
+$("sortBtn").onclick=()=>{hSort=SORTS[(SORTS.indexOf(hSort)+1)%SORTS.length];renderHome()};
+let hqt;$("hfq").oninput=e=>{$("hfqClear").hidden=!e.target.value;hQ=e.target.value.trim();clearTimeout(hqt);hqt=setTimeout(renderHome,120)};
+$("hfqClear").onclick=()=>{$("hfq").value="";$("hfqClear").hidden=true;hQ="";renderHome();$("hfq").focus()};
 $("navHome").onclick=()=>showTab("home");$("navFav").onclick=()=>showTab("fav");$("navSet").onclick=()=>showTab("set");
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer&&e.dataTransfer.files.length)openFiles([...e.dataTransfer.files])});
@@ -395,17 +477,17 @@ $("updBtn").onclick=async()=>{
         p.textContent=`v${info.currentVersionName} → v${info.latestVersionName}`+(info.notes?"\n"+info.notes:"");
         p.style.whiteSpace="pre-line";
         b.append(p,mkBtn(t("updNow"),"btn filled",async()=>{
-          closeSheet();
+          closeSheet();toast(t("updDownloading"));
           try{
             const r=await installUpdate(info.downloadUrl,`VMDocSpace-v${info.latestVersionName}.apk`);
             toast(t(r&&r.status==="permission_required"?"updPerm":"updStarted"));
-          }catch(e){toast(t("updErr"))}
+          }catch(e){const m=e&&e.message?` (${e.message})`:"";toast(t("updErr")+m)}
         }));
       });
     }else{
       toast(`${t("updNone")} (v${(info&&info.currentVersionName)||VERSION})`);
     }
-  }catch(e){toast(t("updErr"))}
+  }catch(e){const m=e&&e.message?` (${e.message})`:"";toast(t("updErr")+m)}
 };
 $("licBtn").onclick=()=>openSheet(t("licT"),b=>{const u=document.createElement("ul");u.className="lic";u.innerHTML=LICENSES.map(([n,l])=>`<li>${esc(n)}<small>${esc(l)}</small></li>`).join("");b.append(u)});
 $("shX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};
@@ -416,7 +498,7 @@ addEventListener("hashchange",()=>{
 });
 $("sxBtn").onclick=closeSearchAll;
 $("qClear").onclick=()=>{const q=$("q");q.value="";$("qClear").hidden=true;if(mode==="edit")editFind("");else if(kind()==="pdf")pdfSearch("");else search("");q.focus()};
-$("q").oninput=e=>{$("qClear").hidden=!e.target.value;const q=e.target.value.trim();if(mode==="edit")editFind(q);else if(kind()==="pdf")pdfSearch(q);else search(q)};
+let qt;$("q").oninput=e=>{$("qClear").hidden=!e.target.value;const q=e.target.value.trim();clearTimeout(qt);qt=setTimeout(()=>{if(mode==="edit")editFind(q);else if(kind()==="pdf")pdfSearch(q);else search(q)},180)};
 $("q").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doStep(e.shiftKey?-1:1)}};
 $("nextBtn").onclick=()=>doStep(1);$("prevBtn").onclick=()=>doStep(-1);
 $("tocX").onclick=()=>$("toc").hidden=true;$("tocAll").onclick=toggleAll;
@@ -427,14 +509,18 @@ $("pgn").onchange=e=>{if(st.pdf)jump(Math.max(1,Math.min(st.pdf.numPages,+e.targ
 addEventListener("click",e=>{if(!$("toc").hidden&&!e.target.closest("#toc,#bToc"))$("toc").hidden=true});
 initPinch({isEdit:()=>mode==="edit",commit:(k,v)=>setS(k,v)});
 addEventListener("keydown",e=>{if(e.key==="Escape"){$("toc").hidden=true;closeSheet();if(document.body.classList.contains("focus"))leaveFocus()}});
+let sraf=0;
 addEventListener("scroll",()=>{
-  if(!st.cur||mode==="edit")return;spy();if(st.pdf)pgSpy();clearTimeout(pt);
+  if(!st.cur||mode==="edit")return;
+  if(!sraf){sraf=requestAnimationFrame(()=>{sraf=0;spy();updProgress();if(st.pdf)pgSpy()})}
+  clearTimeout(pt);
   pt=setTimeout(()=>{if(st.cur&&mode==="read"){st.cur.pos=Math.round(scrollY);persist()}},500);
 },{passive:true});
 
 /* ---------- start ---------- */
 if(location.hash==="#reader")history.replaceState(null,"",location.pathname+location.search);
 applyUI();renderHome();initNative(openFiles);
+if(isNative()){let lastPct=-1;addUpdateProgressListener(p=>{const v=p&&typeof p.percent==="number"?p.percent:-1;if(v>=0&&(v===100||v-lastPct>=10)){lastPct=v;toast(`${t("updDownloading")} ${v}%`)}}).catch(()=>{})}
 if("serviceWorker" in navigator&&location.protocol==="https:"&&!window.Capacitor){
   addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 }

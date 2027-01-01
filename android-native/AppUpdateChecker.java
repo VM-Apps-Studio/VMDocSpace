@@ -21,7 +21,7 @@ import org.json.JSONObject;
 
 /**
  * VM Apps Studio Hybrid In-App Auto-Update checker for VMDocSpace.
- * Only invoked when the user taps "Check for Updates".
+ * Stores downloaded APKs in filesDir/updates/, cleans old APKs, and reports live download progress.
  */
 public final class AppUpdateChecker {
 
@@ -62,6 +62,7 @@ public final class AppUpdateChecker {
     }
 
     public interface InstallCallback {
+        void onProgress(int percent);
         void onStarted();
         void onPermissionRequired();
         void onError(String message);
@@ -163,8 +164,14 @@ public final class AppUpdateChecker {
         new Thread(() -> {
             HttpURLConnection conn = null;
             try {
-                File dir = new File(appCtx.getCacheDir(), "updates");
+                File dir = new File(appCtx.getFilesDir(), "updates");
                 if (!dir.exists()) dir.mkdirs();
+                File[] oldFiles = dir.listFiles();
+                if (oldFiles != null) {
+                    for (File f : oldFiles) {
+                        f.delete();
+                    }
+                }
                 File apk = new File(dir, safeName);
 
                 URL url = new URL(downloadUrl);
@@ -177,12 +184,23 @@ public final class AppUpdateChecker {
                     callback.onError("HTTP " + code);
                     return;
                 }
+                long total = conn.getContentLengthLong();
+                long downloaded = 0L;
+                int lastPct = -1;
                 try (InputStream in = conn.getInputStream();
                      FileOutputStream out = new FileOutputStream(apk)) {
                     byte[] buf = new byte[65536];
                     int n;
                     while ((n = in.read(buf)) != -1) {
                         out.write(buf, 0, n);
+                        downloaded += n;
+                        if (total > 0) {
+                            int pct = (int) Math.min(100L, (downloaded * 100L) / total);
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                callback.onProgress(pct);
+                            }
+                        }
                     }
                 }
                 Uri uri = FileProvider.getUriForFile(

@@ -141,8 +141,8 @@ button:active:not(:disabled){transform:scale(.97)}
 .filled{background:var(--acc);color:var(--onacc)}
 .tonal{background:var(--accc);color:var(--acc)}
 .danger{background:var(--dangerc);color:var(--danger)}
-.btn-row{display:flex;gap:8px;margin-top:12px}
-.btn-row .btn{flex:1;margin-top:0;min-height:38px;padding:0 12px;font-size:13px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn-row .btn{flex:1 1 136px;margin-top:0;min-height:40px;padding:8px 14px;font-size:13px;white-space:nowrap}
 .inline-btn{width:auto;min-height:36px;padding:0 16px;margin-top:10px;font-size:13px}
 
 /* Compact Quick Action Chips + Material 3 Extended FAB */
@@ -410,3 +410,24 @@ body.editing #doc,body.editing .resume,body.editing .pgbar,body.editing .exitRea
 #tocL .tl{flex:1;min-width:0;text-align:left;border-radius:12px;padding:8px 10px;min-height:40px;font-size:14.5px;line-height:1.35;color:var(--ink)}
 #tocL .tl.on{background:var(--accc);color:var(--acc);font-weight:500}
 #tocL .tr[data-top] .tl{font-weight:600}
+
+/* ---------- Batch 2: Smart Home Search, Filter Chips, Row Menu & Empty State ---------- */
+.hsearch{margin-top:14px}
+.fchips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.fchips::-webkit-scrollbar{display:none}
+.fchip{flex:none;height:32px;padding:0 13px;border-radius:999px;background:var(--sc-high);color:var(--mute);font:500 12.5px/1 var(--ui);white-space:nowrap}
+.fchip.on{background:var(--accc);color:var(--acc)}
+.secha{display:flex;align-items:center;gap:2px}
+.row .fstar{color:var(--acc);display:inline-grid;place-items:center;margin-right:2px}
+.row .fstar svg{width:15px;height:15px}
+.empty-box{padding:36px 20px;text-align:center;color:var(--mute);font-size:14px;line-height:1.5}
+.empty-ic{width:48px;height:48px;border-radius:16px;background:var(--accc);color:var(--acc);display:grid;place-items:center;margin:0 auto 12px}
+.empty-ic svg{width:24px;height:24px}
+.empty-box p{margin:0 0 14px}
+.empty-box .btn{width:auto;min-height:38px;padding:0 18px;margin:0}
+
+/* ---------- Batch 3: Reading Progress Bar & Reading Time ---------- */
+.rprog{position:sticky;top:calc(var(--barh) + env(safe-area-inset-top,0px));z-index:21;height:2px;width:100%;background:transparent;pointer-events:none}
+.rprog i{display:block;height:100%;width:0%;background:var(--acc);transition:width .12s linear}
+body.editing .rprog,.focus .rprog{display:none}
+.rtime{flex:none;color:var(--mute);font:400 12px/1 var(--ui);background:var(--sc-high);padding:3px 8px;border-radius:999px;white-space:nowrap}

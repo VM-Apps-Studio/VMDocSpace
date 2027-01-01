@@ -20,7 +20,10 @@ export function renderMarkdown(doc){
     const w=document.createElement("div");w.className="cb"+(S.wrap?" wrap":"");
     const hd=document.createElement("div");hd.className="cbh";
     const lb=document.createElement("span");lb.textContent=lang||"text";
-    hd.append(lb,copyBtn(raw,t("copyS")));pre.replaceWith(w);w.append(hd,pre);
+    hd.append(lb,copyBtn(raw,t("copyS")));pre.replaceWith(w);
+    const body=document.createElement("div");body.className="cbb";
+    if(S.ln&&!S.wrap){const g=document.createElement("pre");g.className="gut";g.setAttribute("aria-hidden","true");const lines=raw?raw.split("\n").length:1;g.textContent=Array.from({length:lines},(_,i)=>i+1).join("\n");body.append(g)}
+    body.append(pre);w.append(hd,body);
   });
   if(fm){const d=document.createElement("details");d.className="fm";d.innerHTML="<summary></summary><pre></pre>";d.firstChild.textContent=t("front");d.lastChild.textContent=fm;doc.prepend(d)}
 }
