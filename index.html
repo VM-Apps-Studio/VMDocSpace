@@ -11,20 +11,22 @@
 <body>
 <div id="app">
   <section class="screen" id="home">
-    <header class="appbar homebar">
-      <h1>VMDocSpace</h1>
-      <div class="hb-acts">
-        <button class="ib" id="homeSearchBtn" type="button" data-ic="search" data-ia="searchFiles" aria-expanded="false"></button>
-        <button class="ib" id="homeMoreBtn" type="button" data-ic="more" data-ia="more"></button>
+    <header class="appbar homebar" id="homeBar">
+      <div class="hb-main" id="hbMain">
+        <h1>VMDocSpace</h1>
+        <div class="hb-acts">
+          <button class="ib" id="homeSearchBtn" type="button" data-ic="search" data-ia="searchFiles" aria-expanded="false"></button>
+          <button class="ib" id="homeMoreBtn" type="button" data-ic="more" data-ia="more"></button>
+        </div>
+      </div>
+      <div class="hb-search" id="hSearchWrap" hidden>
+        <button class="ib" id="homeSearchBack" type="button" data-ic="back" data-ia="close"></button>
+        <div class="swrap">
+          <input id="hfq" type="search" data-iph="searchFiles" data-ia="searchFiles">
+          <button class="ib qx" id="hfqClear" type="button" data-ic="x" data-ia="clear" hidden></button>
+        </div>
       </div>
     </header>
-    <div class="hsearch" id="hSearchWrap" hidden>
-      <div class="swrap">
-        <span class="sic" data-ic="search"></span>
-        <input id="hfq" type="search" data-iph="searchFiles" data-ia="searchFiles">
-        <button class="ib qx" id="hfqClear" type="button" data-ic="x" data-ia="clear" hidden></button>
-      </div>
-    </div>
     <div class="fchips" id="hFilter" role="tablist" hidden></div>
     <div class="sech" id="recHead" hidden><h2 data-i="recents"></h2><span class="sort-pill" id="sortLbl"></span></div>
     <ul id="recL" class="list" hidden></ul>
@@ -74,12 +76,9 @@
     </div>
     <h3 class="grp" data-i="aboutH"></h3>
     <div class="sgroup">
-      <div class="sitem"><b data-i="aboutT"></b><small id="verV"></small><p class="mute" data-i="aboutS"></p><p class="mute" data-i="priv"></p>
-        <div class="btn-row">
-          <button class="btn tonal" id="updBtn" data-i="chkUpd"></button>
-          <button class="btn tonal" id="licBtn" data-i="licT"></button>
-        </div>
-      </div>
+      <button class="sitem rowbtn" id="updBtn" type="button"><span><b data-i="chkUpd"></b><small id="verV"></small></span><span class="chev" data-ic="chev"></span></button>
+      <button class="sitem rowbtn" id="licBtn" type="button"><span><b data-i="licT"></b><small data-i="aboutS"></small></span><span class="chev" data-ic="chev"></span></button>
+      <div class="sitem"><small data-i="priv"></small></div>
     </div>
   </section>
   <nav class="nav" id="nav">

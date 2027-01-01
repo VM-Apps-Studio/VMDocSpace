@@ -435,9 +435,11 @@ public class FileIntentPlugin extends Plugin {
         String fileName = call.getString("fileName", "VMDocSpace-update.apk");
         AppUpdateChecker.downloadAndInstall(getActivity(), url, fileName, new AppUpdateChecker.InstallCallback() {
             @Override
-            public void onProgress(int percent) {
+            public void onProgress(int percent, long downloadedBytes, long totalBytes) {
                 JSObject p = new JSObject();
                 p.put("percent", percent);
+                p.put("downloaded", downloadedBytes);
+                p.put("total", totalBytes);
                 notifyListeners("updateProgress", p);
             }
             @Override

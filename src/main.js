@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.12";
+const VERSION="0.9.13";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -459,12 +459,15 @@ $("fabScrim").onclick=closeFab;
 $("fabOpen").onclick=triggerOpen;
 $("fabNew").onclick=()=>{closeFab();newFile()};
 $("file").onchange=e=>{const l=[...e.target.files];e.target.value="";openFiles(l)};
-$("homeSearchBtn").onclick=()=>{
-  const wrap=$("hSearchWrap");const open=wrap.hidden;
-  wrap.hidden=!open;$("homeSearchBtn").setAttribute("aria-expanded",String(open));
-  if(open)$("hfq").focus();
-  else if(hQ){$("hfq").value="";$("hfqClear").hidden=true;hQ="";renderHome()}
+const closeHomeSearch=()=>{
+  $("hbMain").hidden=false;$("hSearchWrap").hidden=true;$("homeSearchBtn").setAttribute("aria-expanded","false");
+  if(hQ){$("hfq").value="";$("hfqClear").hidden=true;hQ="";renderHome()}
 };
+$("homeSearchBtn").onclick=()=>{
+  $("hbMain").hidden=true;$("hSearchWrap").hidden=false;$("homeSearchBtn").setAttribute("aria-expanded","true");
+  $("hfq").focus();
+};
+$("homeSearchBack").onclick=closeHomeSearch;
 $("homeMoreBtn").onclick=()=>openSheet(t("more"),b=>{
   b.className="menu";
   const add=(icon,label,fn)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
@@ -508,6 +511,13 @@ $("eraseAll").onclick=async()=>{
   try{localStorage.removeItem("vmds");localStorage.removeItem("vmfolders")}catch(e){}
   Object.assign(S,DEFAULTS);applyUI();renderHome();refreshStorage();toast(t("done"));
 };
+let updUI=null;
+function cleanUpdNote(raw){
+  const s=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(x=>x&&!/^(Update VMDocSpace:|Changes:|M\s|A\s|D\s|\d+\s+modified|chore\(|Merge )/i.test(x)).join(" ").trim();
+  if(!s||s.length<6||/\.(js|css|html|java|mjs|yml|json|xml)\b/i.test(s))return t("updDefaultNote");
+  return s.replace(/^v?\d+\.\d+(?:\.\d+)?\s*[:\-]\s*/i,"");
+}
+const fmtMb=b=>b>0?(b/1048576).toFixed(1)+" MB":"";
 async function runUpdateCheck(manual){
   if(!isNative()){if(manual)toast(t("updNone"));return}
   if(manual)toast(t("updChecking"));
@@ -515,21 +525,36 @@ async function runUpdateCheck(manual){
     const info=await checkForUpdates();
     if(info&&info.updateAvailable){
       openSheet(t("updAvail"),b=>{
-        const p=document.createElement("p");p.className="shmsg";
-        p.textContent=`v${info.currentVersionName} → v${info.latestVersionName}`+(info.notes?"\n"+info.notes:"");
-        p.style.whiteSpace="pre-line";
-        b.append(p,mkBtn(t("updNow"),"btn filled",async()=>{
-          closeSheet();toast(t("updDownloading"));
+        const ver=document.createElement("div");ver.className="upd-ver";ver.textContent=`v${info.latestVersionName}`;
+        const msg=document.createElement("p");msg.className="upd-note";msg.textContent=cleanUpdNote(info.notes);
+        const prog=document.createElement("div");prog.className="upd-prog";prog.hidden=true;
+        prog.innerHTML=`<div class="upd-pl"><span id="updSt">${esc(t("updDownloading"))}</span><span id="updPct">0%</span><span id="updMb" class="upd-mb"></span></div><div class="upd-track"><i id="updBar"></i></div>`;
+        const row=document.createElement("div");row.className="shbtns upd-acts";
+        const cancelBtn=mkBtn(t("cancel"),"btn tonal",()=>{updUI=null;closeSheet()});
+        const goBtn=mkBtn(t("updBtnInstall"),"btn filled",async()=>{
+          goBtn.disabled=true;prog.hidden=false;
+          updUI={st:$("updSt"),pct:$("updPct"),mb:$("updMb"),bar:$("updBar"),go:goBtn};
           try{
             const r=await installUpdate(info.downloadUrl,`VMDocSpace-v${info.latestVersionName}.apk`);
-            toast(t(r&&r.status==="permission_required"?"updPerm":"updStarted"));
-          }catch(e){const m=e&&e.message?` (${e.message})`:"";toast(t("updErr")+m)}
-        }));
+            if(r&&r.status==="permission_required"){
+              goBtn.disabled=false;toast(t("updPerm"));
+            }else{
+              if(updUI){updUI.st.textContent=t("updReady");updUI.pct.textContent="100%";updUI.bar.style.width="100%";goBtn.disabled=false;goBtn.textContent=t("updBtnNow")}
+              toast(t("updStarted"));
+            }
+          }catch(e){
+            goBtn.disabled=false;
+            const em=e&&e.message?` (${e.message})`:"";
+            toast(t("updErr")+em);
+          }
+        });
+        row.append(cancelBtn,goBtn);
+        b.append(ver,msg,prog,row);
       });
     }else if(manual){
       toast(`${t("updNone")} (v${(info&&info.currentVersionName)||VERSION})`);
     }
-  }catch(e){if(manual){const m=e&&e.message?` (${e.message})`:"";toast(t("updErr")+m)}}
+  }catch(e){if(manual){const em=e&&e.message?` (${e.message})`:"";toast(t("updErr")+em)}}
 }
 $("updBtn").onclick=()=>runUpdateCheck(true);
 $("licBtn").onclick=()=>openSheet(t("licT"),b=>{const u=document.createElement("ul");u.className="lic";u.innerHTML=LICENSES.map(([n,l])=>`<li>${esc(n)}<small>${esc(l)}</small></li>`).join("");b.append(u)});
@@ -563,7 +588,7 @@ addEventListener("scroll",()=>{
 /* ---------- start ---------- */
 if(location.hash==="#reader")history.replaceState(null,"",location.pathname+location.search);
 applyUI();renderHome();initNative(openFiles);
-if(isNative()){let lastPct=-1;addUpdateProgressListener(p=>{const v=p&&typeof p.percent==="number"?p.percent:-1;if(v>=0&&(v===100||v-lastPct>=10)){lastPct=v;toast(`${t("updDownloading")} ${v}%`)}}).catch(()=>{})}
+if(isNative()){addUpdateProgressListener(p=>{if(!p)return;const v=typeof p.percent==="number"?p.percent:-1;if(updUI&&v>=0){updUI.pct.textContent=v+"%";updUI.bar.style.width=v+"%";if(p.total>0)updUI.mb.textContent=`${fmtMb(p.downloaded)} / ${fmtMb(p.total)}`;if(v>=100){updUI.st.textContent=t("updReady");updUI.go.textContent=t("updBtnNow")}}}).catch(()=>{})}
 if(isNative())setTimeout(()=>runUpdateCheck(false),1500);
 if("serviceWorker" in navigator&&location.protocol==="https:"&&!window.Capacitor){
   addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));

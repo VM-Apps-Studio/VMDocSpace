@@ -20,4 +20,6 @@ Object.assign(T.en,{navFolders:"Folders",add:"Add",noDocsYet:"No documents yet",
 Object.assign(T.hi,{navFolders:"फोल्डर",add:"जोड़ें",noDocsYet:"अभी कोई डॉक्यूमेंट नहीं",noMatches:"कोई मिलती फाइल नहीं मिली।",sortBy:"क्रम"});
 Object.assign(T.en,{newMd:"Markdown (.md)",newTxt:"Plain text (.txt)",chooseType:"Choose file type"});
 Object.assign(T.hi,{newMd:"Markdown (.md)",newTxt:"सादा टेक्स्ट (.txt)",chooseType:"फ़ाइल का प्रकार चुनें"});
+Object.assign(T.en,{updDefaultNote:"Improvements, bug fixes, and performance updates.",updBtnInstall:"Install & Update",updBtnNow:"Install now",updReady:"Ready to install"});
+Object.assign(T.hi,{updDefaultNote:"सुधार, बग फ़िक्स और परफ़ॉर्मेंस अपडेट।",updBtnInstall:"इंस्टॉल व अपडेट करें",updBtnNow:"अभी इंस्टॉल करें",updReady:"इंस्टॉल के लिए तैयार"});
 export const t=k=>(T[S.lang]||T.en)[k]||T.en[k]||k;

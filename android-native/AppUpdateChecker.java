@@ -62,7 +62,7 @@ public final class AppUpdateChecker {
     }
 
     public interface InstallCallback {
-        void onProgress(int percent);
+        void onProgress(int percent, long downloadedBytes, long totalBytes);
         void onStarted();
         void onPermissionRequired();
         void onError(String message);
@@ -200,7 +200,7 @@ public final class AppUpdateChecker {
                             int pct = (int) Math.min(100L, (downloaded * 100L) / total);
                             if (pct != lastPct) {
                                 lastPct = pct;
-                                callback.onProgress(pct);
+                                callback.onProgress(pct, downloaded, total);
                             }
                         }
                     }
