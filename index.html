@@ -20,15 +20,15 @@
         </div>
       </div>
       <div class="hb-search" id="hSearchWrap" hidden>
-        <button class="ib" id="homeSearchBack" type="button" data-ic="back" data-ia="close"></button>
-        <div class="swrap">
+        <div class="swrap m3pill">
+          <button class="ib qx" id="homeSearchBack" type="button" data-ic="back" data-ia="close"></button>
           <input id="hfq" type="search" data-iph="searchFiles" data-ia="searchFiles">
           <button class="ib qx" id="hfqClear" type="button" data-ic="x" data-ia="clear" hidden></button>
         </div>
       </div>
     </header>
     <div class="fchips" id="hFilter" role="tablist" hidden></div>
-    <div class="sech" id="recHead" hidden><h2 data-i="recents"></h2><span class="sort-pill" id="sortLbl"></span></div>
+    <div class="sech" id="recHead" hidden><h2 data-i="recents"></h2><button type="button" class="sort-btn" id="sortBtn" data-ia="sortBy"><span class="sort-ic" aria-hidden="true">⇅</span><span id="sortLbl"></span></button></div>
     <ul id="recL" class="list" hidden></ul>
     <div id="homeEmpty" class="home-empty" hidden></div>
     <div class="fab-scrim" id="fabScrim" hidden></div>
@@ -92,16 +92,15 @@
   <div class="bar" id="topbar"></div>
   <div class="rprog" id="rprog" aria-hidden="true"><i id="rprogBar"></i></div>
   <div class="finfo"><span data-ic="file"></span><span id="fname"></span><span class="rtime" id="rtime" hidden></span><span class="dot" id="dirty" hidden></span></div>
-  <div class="sbar" id="sbar" hidden>
-    <div class="swrap">
-      <span class="sic" data-ic="search"></span>
+  <div class="sbar m3bar" id="sbar" hidden>
+    <div class="swrap m3pill">
+      <button class="ib qx" id="sxBtn" type="button" data-ic="back" data-ia="close"></button>
       <input id="q" type="search" data-iph="search" data-ia="search">
       <button class="ib qx" id="qClear" type="button" data-ic="x" data-ia="clear" hidden></button>
     </div>
     <span id="cnt" aria-live="polite">0</span>
     <button class="ib" id="prevBtn" data-ic="up" data-ia="prev"></button>
     <button class="ib" id="nextBtn" data-ic="down" data-ia="next"></button>
-    <button class="ib" id="sxBtn" data-ic="x" data-ia="close"></button>
   </div>
   <div class="resume" id="resume" hidden><span data-i="resume"></span><button id="resBtn" data-i="cont"></button></div>
   <article class="md" id="doc"></article>

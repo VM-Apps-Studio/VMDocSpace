@@ -23,7 +23,92 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.14";
+const VERSION="0.9.16";
+/* ---------- v0.9.16: Virtual Groups, SAF Path Decoder, Rich File Info & Undo Toast ---------- */
+const loadGroups=()=>{try{const a=JSON.parse(localStorage.getItem("vmgroups")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
+const saveGroups=a=>{try{localStorage.setItem("vmgroups",JSON.stringify(a))}catch(e){}};
+const nextGroupName=gs=>{let n=1;const used=new Set(gs.map(g=>g.name.toLowerCase()));while(used.has("group "+n))n++;return "Group "+n};
+function decodeSafPath(uri){
+  if(!uri)return"";
+  try{
+    let s=decodeURIComponent(uri);
+    if(s.startsWith("file://"))return s.replace(/^file:\/\//,"");
+    if(s.includes("com.android.externalstorage.documents")){
+      const idx=s.lastIndexOf("/document/");
+      if(idx>=0){const part=s.slice(idx+10);const [vol,rel]=part.split(":");return (vol==="primary"?"Internal storage":vol)+(rel?" / "+rel.replace(/\//g," / "):"")}
+    }
+    if(s.includes("com.android.providers.downloads.documents"))return "Downloads / "+s.split("/").pop();
+    if(s.includes("com.google.android.apps.docs.storage"))return "Google Drive";
+    return s;
+  }catch(e){return uri}
+}
+const FRIENDLY_TYPES={md:"Markdown Document",txt:"Plain Text",pdf:"PDF Document",docx:"Word Document (.docx)",xlsx:"Excel Workbook (.xlsx)",pptx:"PowerPoint (.pptx)",csv:"CSV Spreadsheet",json:"JSON Data",code:"Source Code",image:"Image"};
+function renderRichInfo(r,isOpen){
+  const k=kindOf(r.name);
+  openSheet(t("fileInfo"),b=>{
+    b.className="info";
+    const rows=[
+      [t("nameL"),r.name],
+      [t("typeL"),FRIENDLY_TYPES[k]||extOf(r.name).toUpperCase()],
+      [t("sizeL"),`${fmtSize(r.size||0)} (${(r.size||0).toLocaleString()} ${t("bytesL")})`],
+      [t("openedL"),new Date(r.opened||Date.now()).toLocaleString()],
+      [t("favL"),t(r.fav?"yesL":"noL")],
+    ];
+    if(typeof r.text==="string"&&r.text.length){
+      rows.push([t("words"),String((r.text.trim().match(/\S+/g)||[]).length)]);
+      rows.push([t("chars"),String(r.text.length)]);
+      rows.push([t("linesL"),String(r.text.split(/\r?\n/).length)]);
+      const mins=Math.max(1,Math.round((r.text.trim().match(/\S+/g)||[]).length/200));
+      rows.push([t("minRead"),`~${mins}`]);
+    }
+    if(isOpen&&k==="pdf"&&st.pdf)rows.push([t("pagesL"),String(st.pdf.numPages)]);
+    if(isOpen&&k==="image"){const im=$("doc").querySelector("img");if(im&&im.naturalWidth)rows.push([t("dimL"),`${im.naturalWidth} × ${im.naturalHeight}`])}
+    const decoded=decodeSafPath(r.uri);
+    rows.push([t("locL"),decoded||(r.id&&r.id.startsWith("new-")?t("notSaved"):t("inApp"))]);
+    rows.forEach(([a,v])=>{const p=document.createElement("p");p.innerHTML=`<b>${esc(a)}</b>: ${esc(v)}`;b.append(p)});
+    if(decoded){
+      const cb=mkBtn(t("copyPath"),"btn tonal",async()=>{try{await navigator.clipboard.writeText(decoded);toast(t("copied"))}catch(e){toast(t("copyFail"))}});
+      b.append(cb);
+    }
+  });
+}
+let undoTimer=0;
+function toastUndo(msg,onUndo){
+  const el=$("toast");el.innerHTML="";
+  const sp=document.createElement("span");sp.textContent=msg+" ";
+  const ub=document.createElement("button");ub.type="button";ub.className="t-undo";ub.textContent=t("undo");
+  ub.onclick=()=>{el.classList.remove("on");clearTimeout(undoTimer);onUndo()};
+  el.append(sp,ub);el.classList.add("on");
+  clearTimeout(undoTimer);undoTimer=setTimeout(()=>el.classList.remove("on"),5000);
+}
+function askPrompt(title,ph,defVal,okLabel){
+  return new Promise(res=>{
+    let done=false;const fin=v=>{if(!done){done=true;closeSheet();res(v)}};
+    openSheet(title,b=>{
+      const inp=document.createElement("input");inp.className="finput";inp.placeholder=ph;inp.value=defVal||"";
+      const row=document.createElement("div");row.className="shbtns";
+      row.append(mkBtn(t("cancel"),"btn tonal",()=>fin(null)),mkBtn(okLabel,"btn filled",()=>fin(inp.value.trim())));
+      b.append(inp,row);
+      setTimeout(()=>{inp.focus();inp.select()},60);
+    },()=>fin(null));
+  });
+}
+function askDeleteConfirm(title,msg){
+  return new Promise(res=>{
+    let done=false;const fin=v=>{if(!done){done=true;closeSheet();res(v)}};
+    openSheet(title,b=>{
+      const p=document.createElement("p");p.className="shmsg";p.textContent=msg;
+      const inp=document.createElement("input");inp.className="finput";inp.placeholder=t("eraseTypePh");inp.autocomplete="off";
+      const okBtn=mkBtn(t("eraseBtn"),"btn danger",()=>fin(true));okBtn.disabled=true;
+      inp.oninput=()=>{okBtn.disabled=inp.value.trim().toUpperCase()!=="DELETE"};
+      const row=document.createElement("div");row.className="shbtns";
+      row.append(mkBtn(t("cancel"),"btn tonal",()=>fin(false)),okBtn);
+      b.append(p,inp,row);
+      setTimeout(()=>inp.focus(),60);
+    },()=>fin(false));
+  });
+}
+
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -123,7 +208,7 @@ function showTab(n){
 
 /* ---------- home: recents, favorites, search, filter & sort ---------- */
 const FILTS=[["all","fAll"],["md","fMd"],["pdf","fPdf"],["office","fOffice"],["code","fCode"],["image","fImg"]];
-const SORTS=["recent","name","size"];
+const SORTS=["recent","az","za","size","type"];
 const matchFilt=r=>{
   if(hFilt==="all")return true;
   const k=kindOf(r.name);
@@ -140,23 +225,121 @@ function renderHomeControls(){
     fc.innerHTML=FILTS.map(([v,k])=>`<button type="button" class="fchip${hFilt===v?" on":""}" data-f="${v}" role="tab" aria-selected="${hFilt===v}">${esc(t(k))}</button>`).join("");
   }
   const sl=$("sortLbl");
-  if(sl)sl.textContent=t({recent:"sortRecent",name:"sortName",size:"sortSize"}[hSort]||"sortRecent");
+  if(sl){const mp={recent:"",az:"A–Z",za:"Z–A",size:t("sortSize"),type:t("typeL")};sl.textContent=mp[hSort]||"";sl.hidden=!sl.textContent}
 }
 function openRowMenu(r){
   openSheet(r.name,b=>{
     b.className="menu";
     const add=(icon,label,fn,fill)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon,fill)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
     add("star",t(r.fav?"unfav":"star"),async()=>{r.fav=!r.fav;try{await dbPut(toDb(r))}catch(e){}renderHome()},r.fav);
-    add("info",t("fileInfo"),()=>{
-      const k=kindOf(r.name);
-      openSheet(t("fileInfo"),ib=>{
-        ib.className="info";
-        const rows=[[t("nameL"),r.name],[t("typeL"),extOf(r.name).toUpperCase()],[t("sizeL"),fmtSize(r.size||0)],[t("locL"),r.uri?t("onPhone"):t("inApp")]];
-        rows.forEach(([a,v])=>{const p=document.createElement("p");p.innerHTML=`<b>${esc(a)}</b>: ${esc(v)}`;ib.append(p)});
-      });
+    add("up",t(r.pin?"unpin":"pin"),async()=>{r.pin=!r.pin;try{await dbPut(toDb(r))}catch(e){}renderHome()});
+    add("info",t("fileInfo"),()=>renderRichInfo(r,false));
+    add("trash",t("remove"),async()=>{
+      const backup={...r};
+      try{await dbDel(r.id)}catch(e){}
+      renderHome();
+      toastUndo(t("removedToast"),async()=>{try{await dbPut(backup)}catch(e){}renderHome()});
     });
-    add("trash",t("remove"),async()=>{try{await dbDel(r.id)}catch(e){}renderHome()});
   });
+}
+const cmpRec=(x,y)=>{
+  if(hSort==="recent"&&(x.manualOrder!=null||y.manualOrder!=null)){
+    return (x.manualOrder??999999)-(y.manualOrder??999999)||((y.opened||0)-(x.opened||0));
+  }
+  if(hSort==="az")return x.name.localeCompare(y.name);
+  if(hSort==="za")return y.name.localeCompare(x.name);
+  if(hSort==="size")return (y.size||0)-(x.size||0);
+  if(hSort==="type")return extOf(x.name).localeCompare(extOf(y.name))||x.name.localeCompare(y.name);
+  return (y.opened||0)-(x.opened||0);
+};
+function mkRowEl(r,inGroup){
+  const li=document.createElement("li");li.className="row"+(inGroup?" in-grp":"");li.dataset.id=r.id;if(r.groupId)li.dataset.gid=r.groupId;
+  const pinTag=r.pin?`<span class="fpin" aria-hidden="true">📌</span>`:"";
+  const starTag=r.fav?`<span class="fstar" aria-hidden="true">${ic("star",true)}</span>`:"";
+  li.innerHTML=`<button class="rb"><span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${pinTag}${starTag}<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`;
+  li.querySelector(".rb").onclick=()=>{if(li.dataset.dragged)return;r.opened=Date.now();openRecord(r)};
+  li.querySelector(".mv").onclick=()=>openRowMenu(r);
+  attachDrag(li,"file",r);
+  return li;
+}
+function attachDrag(el,kind,item){
+  let timer=0,dragging=false,sy=0,sx=0,target=null,mode="";
+  const clearHints=()=>document.querySelectorAll(".drag-over,.drag-merge,.drag-before,.drag-after").forEach(x=>x.classList.remove("drag-over","drag-merge","drag-before","drag-after"));
+  el.addEventListener("pointerdown",e=>{
+    if(e.target.closest(".mv,.gmv"))return;
+    sy=e.clientY;sx=e.clientX;dragging=false;delete el.dataset.dragged;
+    timer=setTimeout(()=>{
+      dragging=true;el.dataset.dragged="1";el.classList.add("dragging");
+      try{navigator.vibrate&&navigator.vibrate(25)}catch(err){}
+    },320);
+  });
+  el.addEventListener("pointermove",e=>{
+    if(!dragging){if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)clearTimeout(timer);return}
+    e.preventDefault();
+    clearHints();
+    el.style.pointerEvents="none";
+    const under=document.elementFromPoint(e.clientX,e.clientY);
+    el.style.pointerEvents="";
+    const cand=under&&under.closest(kind==="group"?"li.grow":"li.row,li.grow");
+    if(!cand||cand===el){target=null;mode="";return}
+    target=cand;
+    const r=cand.getBoundingClientRect(),rel=(e.clientY-r.top)/Math.max(1,r.height);
+    if(kind==="group"){
+      mode=rel<0.5?"before":"after";cand.classList.add(mode==="before"?"drag-before":"drag-after");
+    }else if(cand.classList.contains("grow")){
+      mode="into";cand.classList.add("drag-merge");
+    }else{
+      if(rel>0.25&&rel<0.75&&!cand.dataset.gid){mode="merge";cand.classList.add("drag-merge")}
+      else{mode=rel<=0.25?"before":"after";cand.classList.add(mode==="before"?"drag-before":"drag-after")}
+    }
+  });
+  const finish=async()=>{
+    clearTimeout(timer);
+    if(!dragging)return;
+    dragging=false;el.classList.remove("dragging");clearHints();
+    const tgt=target,md=mode;target=null;mode="";
+    if(!tgt)return;
+    if(kind==="group"){
+      const gs=loadGroups().sort((a,b)=>(a.order??0)-(b.order??0));
+      const fi=gs.findIndex(g=>g.id===item.id),ti=gs.findIndex(g=>g.id===tgt.dataset.gid);
+      if(fi>=0&&ti>=0&&fi!==ti){
+        const [mv]=gs.splice(fi,1);
+        gs.splice(md==="after"?ti+(fi<ti?0:1):ti-(fi<ti?1:0),0,mv);
+        gs.forEach((g,idx)=>g.order=idx);
+        saveGroups(gs);renderHome();
+      }
+      return;
+    }
+    if(md==="into"){
+      item.groupId=tgt.dataset.gid;await dbPut(toDb(item));renderHome();return;
+    }
+    if(md==="merge"){
+      const all=await dbAll();const other=all.find(x=>x.id===tgt.dataset.id);if(!other)return;
+      const gs=loadGroups();const auto=nextGroupName(gs);
+      const name=await askPrompt(t("groupNameT"),t("groupNamePh"),auto,t("createGroup"));
+      if(name===null)return;
+      const gid="grp-"+Date.now();
+      gs.push({id:gid,name:name||auto,collapsed:false,order:gs.length});
+      saveGroups(gs);
+      item.groupId=gid;other.groupId=gid;
+      await dbPut(toDb(other));await dbPut(toDb(item));
+      renderHome();return;
+    }
+    if(md==="before"||md==="after"){
+      const all=await dbAll();
+      const scope=all.filter(x=>(x.groupId||null)===(tgt.dataset.gid||null)).sort(cmpRec);
+      const fi=scope.findIndex(x=>x.id===item.id);
+      if(fi>=0)scope.splice(fi,1);
+      else{item.groupId=tgt.dataset.gid||null}
+      let ti=scope.findIndex(x=>x.id===tgt.dataset.id);
+      if(ti<0)ti=scope.length;
+      scope.splice(md==="after"?ti+1:ti,0,item);
+      for(let idx=0;idx<scope.length;idx++){scope[idx].manualOrder=idx;await dbPut(toDb(scope[idx]))}
+      renderHome();
+    }
+  };
+  el.addEventListener("pointerup",finish);
+  el.addEventListener("pointercancel",finish);
 }
 async function renderHome(){
   renderHomeControls();
@@ -178,10 +361,29 @@ async function renderHome(){
   }
   let rec=a.filter(matchFilt);
   if(hQ){const lq=hQ.toLowerCase();rec=rec.filter(r=>r.name.toLowerCase().includes(lq))}
-  if(hSort==="name")rec.sort((x,y)=>x.name.localeCompare(y.name));
-  else if(hSort==="size")rec.sort((x,y)=>(y.size||0)-(x.size||0));
-  else rec.sort((x,y)=>y.opened-x.opened);
-  fill($("recL"),rec.slice(0,50),"noMatches",false);
+  const ul=$("recL");ul.innerHTML="";
+  if(!rec.length){ul.innerHTML=`<li class="empty">${esc(t("noMatches"))}</li>`;return}
+  let gs=loadGroups().sort((x,y)=>(x.order??0)-(y.order??0));
+  const usedGids=new Set();
+  for(const g of gs){
+    const members=rec.filter(r=>r.groupId===g.id).sort((x,y)=>(x.pin?0:1)-(y.pin?0:1)||cmpRec(x,y));
+    if(!members.length)continue;
+    usedGids.add(g.id);
+    const gli=document.createElement("li");gli.className="grow";gli.dataset.gid=g.id;
+    gli.innerHTML=`<button type="button" class="gbtn"><span class="gchev">${ic(g.collapsed?"chev":"down")}</span><span class="gname">${esc(g.name)}</span><span class="gcnt">${members.length}</span></button><button type="button" class="ib gmv" aria-label="${esc(t("more"))}">${ic("more")}</button>`;
+    gli.querySelector(".gbtn").onclick=()=>{if(gli.dataset.dragged)return;g.collapsed=!g.collapsed;saveGroups(gs);renderHome()};
+    gli.querySelector(".gmv").onclick=()=>openSheet(g.name,b=>{
+      b.className="menu";
+      const add=(icon,label,fn)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
+      add("edit",t("renameGroup"),async()=>{const n=await askPrompt(t("renameGroup"),t("groupNamePh"),g.name,t("save"));if(n){g.name=n;saveGroups(gs);renderHome()}});
+      add("trash",t("ungroup"),async()=>{for(const x of a)if(x.groupId===g.id){x.groupId=null;await dbPut(toDb(x))}saveGroups(gs.filter(z=>z.id!==g.id));renderHome()});
+    });
+    attachDrag(gli,"group",g);
+    ul.append(gli);
+    if(!g.collapsed)members.forEach(r=>ul.append(mkRowEl(r,true)));
+  }
+  const rest=rec.filter(r=>!r.groupId||!usedGids.has(r.groupId)).sort((x,y)=>(x.pin?0:1)-(y.pin?0:1)||cmpRec(x,y));
+  rest.slice(0,50).forEach(r=>ul.append(mkRowEl(r,false)));
 }
 function fill(ul,a,empty,isFav){
   ul.innerHTML="";
@@ -237,7 +439,7 @@ async function openRecord(r,opts={}){
     }
     delete r.draft;
   }
-  show(r,opts);
+  r.opened=Date.now();try{await dbPut(toDb(r))}catch(e){}show(r,opts);
 }
 function newFile(){
   openSheet(t("chooseType"),b=>{
@@ -268,6 +470,7 @@ function render(){
 function renderTopBar(){
   const k=kind(),c=CAPS[k]||{},editing=mode==="edit",zoom=k==="pdf"||k==="image",oe=editing&&!!c.office;
   renderBar([
+    {id:"bClose",icon:"back",label:t("back"),fn:requestClose},
     {id:"bMode",icon:editing?"book":"edit",label:t(editing?"readM":"edit"),fn:toggleMode,hidden:!c.edit},
     {spacer:true},
     {id:"bSearch",icon:"search",label:t("search"),fn:toggleSearch,hidden:!c.search||oe},
@@ -278,8 +481,7 @@ function renderTopBar(){
     {id:"bSave",icon:"save",label:t("save"),fn:saveDoc,hidden:!editing,on:isDirty()},
     {id:"bUndo",icon:"undo",label:t("undo"),fn:()=>ed?ed.undo():document.execCommand("undo"),hidden:!editing},
     {id:"bRedo",icon:"redo",label:t("redo"),fn:()=>ed?ed.redo():document.execCommand("redo"),hidden:!editing},
-    {id:"bMore",icon:"more",fill:true,label:t("more"),fn:openMenu},
-    {id:"bClose",icon:"x",label:t("close"),fn:requestClose}
+    {id:"bMore",icon:"more",fill:true,label:t("more"),fn:openMenu}
   ]);
 }
 async function mountOffice(r){
@@ -399,16 +601,7 @@ function openMenu(){
     add("info",t("fileInfo"),showInfo);
   });
 }
-function showInfo(){
-  const r=st.cur;if(!r)return;const k=kind();
-  openSheet(t("fileInfo"),b=>{
-    b.className="info";
-    const rows=[[t("nameL"),r.name],[t("typeL"),extOf(r.name).toUpperCase()],[t("sizeL"),fmtSize(r.size||0)]];
-    if(isTextKind(k))rows.push([t("words"),String((r.text.trim().match(/\S+/g)||[]).length)],[t("chars"),String(r.text.length)]);
-    rows.push([t("locL"),r.uri?t("onPhone"):r.id.startsWith("new-")?t("notSaved"):t("inApp")]);
-    rows.forEach(([a,v])=>{const p=document.createElement("p");p.innerHTML=`<b>${esc(a)}</b>: ${esc(v)}`;b.append(p)});
-  });
-}
+function showInfo(){const r=st.cur;if(r)renderRichInfo(r,true)}
 function openToc(){
   if($("toc").hidden){
     if(mode==="edit"&&ed){syncText();setOutline(C.outlineFromText(st.cur.text).map(o=>({level:o.level,text:o.text,go:()=>ed.select(o.pos,o.pos,true)})))}
@@ -423,7 +616,7 @@ function openToc(){
   }else $("toc").hidden=true;
 }
 function toggleSearch(){const s=$("sbar");s.hidden=!s.hidden;if(!s.hidden)$("q").focus();else closeSearchAll()}
-function closeSearchAll(){closeSearch(false);$("qClear").hidden=true;eh={q:"",pos:[],i:0}}
+function closeSearchAll(){$("topbar").hidden=false;closeSearch(false);$("qClear").hidden=true;eh={q:"",pos:[],i:0}}
 function editFind(q){
   eh={q,pos:[],i:0};
   if(q&&ed){const a=ed.getText().toLowerCase(),lq=q.toLowerCase();let i=a.indexOf(lq);while(i>=0&&eh.pos.length<5000){eh.pos.push(i);i=a.indexOf(lq,i+lq.length)}}
@@ -468,15 +661,25 @@ $("homeSearchBtn").onclick=()=>{
   $("hfq").focus();
 };
 $("homeSearchBack").onclick=closeHomeSearch;
+const openSortSheet=()=>openSheet(t("sortBy"),b=>{
+  b.className="menu";
+  [["recent","sortRecent"],["az","sortAz"],["za","sortZa"],["size","sortSize"],["type","sortType"]].forEach(([v,k])=>{
+    const o=document.createElement("button");o.className="opt"+(hSort===v?" on":"");
+    o.innerHTML=`<span>${esc(t(k))}</span>${hSort===v?`<span class="chk">${ic("check")}</span>`:""}`;
+    o.onclick=()=>{closeSheet();hSort=v;renderHome()};
+    b.append(o);
+  });
+});
+$("sortBtn").onclick=openSortSheet;
 $("homeMoreBtn").onclick=()=>openSheet(t("more"),b=>{
   b.className="menu";
   const add=(icon,label,fn)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
-  const curSort=t({recent:"sortRecent",name:"sortName",size:"sortSize"}[hSort]||"sortRecent");
-  add("list",`${t("sortBy")}: ${curSort}`,()=>{hSort=SORTS[(SORTS.indexOf(hSort)+1)%SORTS.length];renderHome()});
   add("book",t("sample"),openSample);
   add("trash",t("clear"),async()=>{
-    if(!await ask(t("clear"),t("clearRec"),t("confirm")))return;
-    try{for(const r of await dbAll())if(!r.fav)await dbDel(r.id)}catch(e){}
+    const all=await dbAll();const victims=all.filter(r=>!r.fav&&!r.pin);
+    if(!victims.length){toast(t("done"));return}
+    if(!await ask(t("clear"),`${victims.length} ${t("files")} — ${t("appOnlyNote")}`,t("confirm")))return;
+    try{for(const r of victims)await dbDel(r.id)}catch(e){}
     renderHome();
   });
 });
@@ -502,13 +705,14 @@ $("rfs").oninput=e=>setS("rfs",+e.target.value);$("cfs").oninput=e=>setS("cfs",+
 $("tgLn").onchange=e=>setS("ln",e.target.checked);$("tgWrap").onchange=e=>setS("wrap",e.target.checked);$("tgFull").onchange=e=>setS("full",e.target.checked);
 $("tgOpenEdit").onchange=e=>setS("openEdit",e.target.checked);$("tgFmt").onchange=e=>setS("fmtBar",e.target.checked);$("tgSimple").onchange=e=>setS("simple",e.target.checked);
 $("clearSaved").onclick=async()=>{
-  if(!await ask(t("clearSaved"),t("confClear"),t("confirm")))return;
+  const all=await dbAll();
+  if(!await ask(t("clearSaved"),`${all.length} ${t("files")} — ${t("appOnlyNote")}`,t("confirm")))return;
   try{await dbClear()}catch(e){}renderHome();refreshStorage();toast(t("done"));
 };
 $("eraseAll").onclick=async()=>{
-  if(!await ask(t("eraseT"),t("confErase"),t("confirm")))return;
+  if(!await askDeleteConfirm(t("eraseT"),t("eraseTypeMsg")))return;
   try{await dbClear()}catch(e){}
-  try{localStorage.removeItem("vmds");localStorage.removeItem("vmfolders")}catch(e){}
+  try{localStorage.removeItem("vmds");localStorage.removeItem("vmfolders");localStorage.removeItem("vmgroups")}catch(e){}
   Object.assign(S,DEFAULTS);applyUI();renderHome();refreshStorage();toast(t("done"));
 };
 let updUI=null;
@@ -524,6 +728,7 @@ async function runUpdateCheck(manual){
   try{
     const info=await checkForUpdates();
     if(info&&info.updateAvailable){
+      $("sheet").classList.add("center");
       openSheet(t("updAvail"),b=>{
         const ver=document.createElement("div");ver.className="upd-ver";ver.textContent=`v${info.latestVersionName}`;
         const msg=document.createElement("p");msg.className="upd-note";msg.textContent=cleanUpdNote(info.notes);
@@ -558,7 +763,7 @@ async function runUpdateCheck(manual){
 }
 $("updBtn").onclick=()=>runUpdateCheck(true);
 $("licBtn").onclick=()=>openSheet(t("licT"),b=>{const u=document.createElement("ul");u.className="lic";u.innerHTML=LICENSES.map(([n,l])=>`<li>${esc(n)}<small>${esc(l)}</small></li>`).join("");b.append(u)});
-$("shX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};
+const closeSh=()=>{closeSheet();$("sheet").classList.remove("center")};$("shX").onclick=closeSh;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSh()};
 
 /* ---------- events: reader ---------- */
 addEventListener("hashchange",()=>{

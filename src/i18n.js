@@ -22,4 +22,20 @@ Object.assign(T.en,{newMd:"Markdown (.md)",newTxt:"Plain text (.txt)",chooseType
 Object.assign(T.hi,{newMd:"Markdown (.md)",newTxt:"सादा टेक्स्ट (.txt)",chooseType:"फ़ाइल का प्रकार चुनें"});
 Object.assign(T.en,{updDefaultNote:"Improvements, bug fixes, and performance updates.",updBtnInstall:"Install & Update",updBtnNow:"Install now",updReady:"Ready to install"});
 Object.assign(T.hi,{updDefaultNote:"सुधार, बग फ़िक्स और परफ़ॉर्मेंस अपडेट।",updBtnInstall:"इंस्टॉल व अपडेट करें",updBtnNow:"अभी इंस्टॉल करें",updReady:"इंस्टॉल के लिए तैयार"});
+Object.assign(T.en,{
+  sortAz:"Name (A–Z)",sortZa:"Name (Z–A)",sortType:"File type",
+  pin:"Pin to top",unpin:"Unpin",pinned:"Pinned",
+  groupNameT:"Group name",groupNamePh:"Leave blank for auto name",renameGroup:"Rename group",ungroup:"Ungroup all",createGroup:"Create group",
+  copyPath:"Copy path",pathL:"Path",bytesL:"bytes",openedL:"Last opened",pagesL:"Pages",linesL:"Lines",dimL:"Dimensions",sheetsL:"Sheets",favL:"Favorite",yesL:"Yes",noL:"No",
+  undo:"Undo",removedToast:"Removed from list (device file kept).",appOnlyNote:"Only app list & settings are affected. Your device files are never deleted.",
+  eraseTypeMsg:"Type DELETE below to erase all app history, groups, and settings. Your original device files will stay safe.",eraseTypePh:"Type DELETE",eraseBtn:"Erase"
+});
+Object.assign(T.hi,{
+  sortAz:"नाम (A–Z)",sortZa:"नाम (Z–A)",sortType:"फ़ाइल प्रकार",
+  pin:"ऊपर पिन करें",unpin:"पिन हटाएँ",pinned:"पिन की गई",
+  groupNameT:"ग्रुप का नाम",groupNamePh:"खाली छोड़ने पर अपने-आप नाम बनेगा",renameGroup:"ग्रुप का नाम बदलें",ungroup:"ग्रुप हटाएँ",createGroup:"ग्रुप बनाएँ",
+  copyPath:"पाथ कॉपी करें",pathL:"पाथ",bytesL:"बाइट्स",openedL:"आखिरी बार खोली गई",pagesL:"कुल पेज",linesL:"लाइनें",dimL:"आकार (px)",sheetsL:"शीट्स",favL:"पसंदीदा",yesL:"हाँ",noL:"नहीं",
+  undo:"वापस लाएँ",removedToast:"लिस्ट से हटाई गई (फ़ोन की फ़ाइल सुरक्षित है)।",appOnlyNote:"केवल ऐप की लिस्ट और सेटिंग्स हटेंगी। फ़ोन की असली फ़ाइलें कभी डिलीट नहीं होंगी।",
+  eraseTypeMsg:"ऐप की सारी हिस्ट्री, ग्रुप और सेटिंग्स मिटाने के लिए नीचे DELETE लिखिए। फ़ोन की असली फ़ाइलें सुरक्षित रहेंगी।",eraseTypePh:"DELETE लिखें",eraseBtn:"मिटाएँ"
+});
 export const t=k=>(T[S.lang]||T.en)[k]||T.en[k]||k;
