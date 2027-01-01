@@ -84,7 +84,7 @@ export function initPinch({isEdit,commit}){
     if(!active)return;
     active=false;
     if(raf){cancelAnimationFrame(raf);raf=0}
-    const finalTarget=target,finalRatio=ratio,finalK=k,finalBase=base,fx0=sx,fy0=sy;
+    const finalTarget=target,finalRatio=ratio,finalK=k,finalBase=base,fx0=sx,fy0=sy,ex0=cx,ey0=cy;
     if(finalTarget){
       finalTarget.style.transform="";
       finalTarget.style.transformOrigin="";
@@ -96,7 +96,7 @@ export function initPinch({isEdit,commit}){
       commit(finalK,Math.round(pct(finalBase*finalRatio)/5)*5);
       keep();
     }else if(finalK==="pdf"){
-      zoomPdf(finalRatio,false,fx0,fy0);
+      zoomPdf(finalRatio,false,fx0,fy0,ex0,ey0);
     }else if(finalK==="image"){
       setImageZoom(finalBase*finalRatio);
       keep();

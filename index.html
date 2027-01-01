@@ -28,7 +28,23 @@
       </div>
     </header>
     <div class="fchips" id="hFilter" role="tablist" hidden></div>
-    <div class="sech" id="recHead" hidden><h2 data-i="recents"></h2><button type="button" class="sort-btn" id="sortBtn" data-ia="sortBy"><span class="sort-ic" aria-hidden="true">⇅</span><span id="sortLbl"></span></button></div>
+    <div class="sech" id="recHead" hidden>
+      <div class="rech-norm" id="recHeadNorm" style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px">
+        <h2 data-i="recents"></h2>
+        <div class="rech-acts">
+          <button type="button" class="sel-toggle" id="selToggleBtn" data-ia="selFiles" title="Select">☑</button>
+          <button type="button" class="sort-btn" id="sortBtn" data-ia="sortBy"><span class="sort-ic" aria-hidden="true">⇅</span><span id="sortLbl"></span></button>
+        </div>
+      </div>
+      <div class="sel-bar" id="selBar" hidden>
+        <span class="sel-cnt" id="selCnt">0</span>
+        <button type="button" class="sel-pill" id="selAllBtn" data-i="selAll"></button>
+        <button type="button" class="sel-pill" id="selPinBtn" data-i="pinShort"></button>
+        <button type="button" class="sel-pill" id="selGrpBtn" data-i="grpShort"></button>
+        <button type="button" class="sel-pill danger" id="selDelBtn" data-i="removeShort"></button>
+        <button type="button" class="ib" id="selCancelBtn" data-ic="x" data-ia="cancel"></button>
+      </div>
+    </div>
     <ul id="recL" class="list" hidden></ul>
     <div id="homeEmpty" class="home-empty" hidden></div>
     <div class="fab-scrim" id="fabScrim" hidden></div>

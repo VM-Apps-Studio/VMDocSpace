@@ -56,26 +56,45 @@ async function drawPage(d){
     d.innerHTML="";d.append(c);
   }catch(e){if(myGen===gen)d.dataset.done=""}
 }
-export function zoomPdf(f,noScroll,cx,cy){
+export function zoomPdf(f,noScroll,sx,sy,ex,ey){
   if(!st.pdf)return;
-  const doc=$("doc"),rect=doc.getBoundingClientRect();
-  const focusX=typeof cx==="number"?cx:innerWidth/2;
-  const focusY=typeof cy==="number"?cy:innerHeight*0.4;
-  const contentX=doc.scrollLeft+(focusX-rect.left);
-  const contentY=scrollY+(focusY-(rect.top+scrollY));
+  const doc=$("doc");
+  const startX=typeof sx==="number"?sx:innerWidth/2;
+  const startY=typeof sy==="number"?sy:innerHeight*0.4;
+  const endX=typeof ex==="number"?ex:startX;
+  const endY=typeof ey==="number"?ey:startY;
+
+  // Find the exact page (.pg) under the user's fingers BEFORE layout change
+  const pages=[...doc.querySelectorAll(".pg")];
+  let anchor=null,bestDist=Infinity;
+  for(const pg of pages){
+    const pr=pg.getBoundingClientRect();
+    if(startY>=pr.top&&startY<=pr.bottom){anchor=pg;break}
+    const dist=Math.min(Math.abs(startY-pr.top),Math.abs(startY-pr.bottom));
+    if(dist<bestDist){bestDist=dist;anchor=pg}
+  }
+  let pgFx=0.5,pgFy=0.5;
+  if(anchor){
+    const pr=anchor.getBoundingClientRect();
+    pgFx=(startX-pr.left)/Math.max(1,pr.width);
+    pgFy=(startY-pr.top)/Math.max(1,pr.height);
+  }
+
   const oldScale=scale;
   const minS=Math.max(.35,fitScale*.6),maxS=Math.max(4,fitScale*4);
   scale=Math.max(minS,Math.min(maxS,scale*f));
   if(Math.abs(scale-oldScale)<0.005)return;
-  const r=scale/oldScale;
+
   layout(true);
-  if(!noScroll){
-    const nRect=doc.getBoundingClientRect();
-    const newDocTop=nRect.top+scrollY;
-    const targetY=Math.max(0,newDocTop+contentY*r-focusY);
-    scrollTo(0,targetY);
+  if(!noScroll&&anchor){
+    // Force reflow via getBoundingClientRect, then lock exact focal point under (endX, endY)
+    const nr=anchor.getBoundingClientRect();
+    const dx=(nr.left+pgFx*nr.width)-endX;
+    const dy=(nr.top+pgFy*nr.height)-endY;
+    if(Math.abs(dy)>0.5)window.scrollBy(0,dy);
     if(doc.scrollWidth>doc.clientWidth){
-      doc.scrollLeft=Math.max(0,contentX*r-(focusX-nRect.left));
+      const maxX=doc.scrollWidth-doc.clientWidth;
+      doc.scrollLeft=Math.max(0,Math.min(maxX,doc.scrollLeft+dx));
     }else{
       doc.scrollLeft=0;
     }

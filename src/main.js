@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.18";
+const VERSION="0.9.19";
 /* ---------- v0.9.16: Virtual Groups, SAF Path Decoder, Rich File Info & Undo Toast ---------- */
 const loadGroups=()=>{try{const a=JSON.parse(localStorage.getItem("vmgroups")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
 const saveGroups=a=>{try{localStorage.setItem("vmgroups",JSON.stringify(a))}catch(e){}};
@@ -124,7 +124,7 @@ const FB=[
   {k:"fIn",icon:"indent",fn:e=>C.indent(e,1)},{k:"fOut",icon:"outdent",fn:e=>C.indent(e,-1)},
   {k:"undo",icon:"undo",fn:e=>e.undo()},{k:"redo",icon:"redo",fn:e=>e.redo()}
 ];
-let pt,dt,tab="home",mode="read",ed=null,oed=null,eh={q:"",pos:[],i:0},hFilt="all",hSort="recent",hQ="";
+let pt,dt,tab="home",mode="read",ed=null,oed=null,eh={q:"",pos:[],i:0},hFilt="all",hSort="recent",hQ="",selMode=false,selIds=new Set(),lastRecIds=[];
 loadSettings();
 
 /* ---------- helpers ---------- */
@@ -202,7 +202,7 @@ async function refreshStorage(){
 /* ---------- tabs ---------- */
 function showTab(n){
   tab=n;
-  if(n!=="home")closeHomeSearch(true);
+  if(n!=="home"){closeHomeSearch(true);if(selMode){selMode=false;selIds.clear()}}
   [["home","home","navHome"],["fav","favTab","navFav"],["set","setTab","navSet"]].forEach(([k,id,nb])=>{$(id).hidden=k!==n;$(nb).classList.toggle("on",k===n)});
   window.scrollTo(0,0);
   if(n==="set")refreshStorage();else renderHome();
@@ -221,6 +221,18 @@ const matchFilt=r=>{
   if(hFilt==="image")return k==="image";
   return true;
 };
+function exitSelect(){selMode=false;selIds.clear();updateSelUI();renderHome()}
+function enterSelect(preId){selMode=true;selIds.clear();if(preId)selIds.add(preId);closeFab();closeHomeSearch(true);updateSelUI();renderHome()}
+function updateSelUI(){
+  const norm=$("recHeadNorm"),bar=$("selBar");if(!norm||!bar)return;
+  norm.hidden=selMode;bar.hidden=!selMode;
+  if(!selMode)return;
+  $("selCnt").textContent=`${selIds.size} ${t("selectedN")}`;
+  const allOn=lastRecIds.length>0&&lastRecIds.every(id=>selIds.has(id));
+  $("selAllBtn").textContent=t(allOn?"deselAll":"selAll");
+  const has=selIds.size>0;
+  $("selPinBtn").disabled=!has;$("selGrpBtn").disabled=!has;$("selDelBtn").disabled=!has;
+}
 function renderHomeControls(){
   const fc=$("hFilter");
   if(fc){
@@ -235,6 +247,7 @@ function openRowMenu(r){
     const add=(icon,label,fn,fill)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon,fill)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
     add("star",t(r.fav?"unfav":"star"),async()=>{r.fav=!r.fav;try{await dbPut(toDb(r))}catch(e){}renderHome()},r.fav);
     add("up",t(r.pin?"unpin":"pin"),async()=>{r.pin=!r.pin;try{await dbPut(toDb(r))}catch(e){}renderHome()});
+    add("check",t("selFiles"),()=>enterSelect(r.id));
     add("info",t("fileInfo"),()=>renderRichInfo(r,false));
     add("trash",t("remove"),async()=>{
       const backup={...r};
@@ -256,13 +269,18 @@ const cmpRec=(x,y)=>{
   return (y.opened||0)-(x.opened||0);
 };
 function mkRowEl(r,inGroup){
-  const li=document.createElement("li");li.className="row"+(inGroup?" in-grp":"");li.dataset.id=r.id;if(r.groupId)li.dataset.gid=r.groupId;
+  const isSel=selMode&&selIds.has(r.id);
+  const li=document.createElement("li");li.className="row"+(inGroup?" in-grp":"")+(isSel?" selected":"");li.dataset.id=r.id;if(r.groupId)li.dataset.gid=r.groupId;
+  const chk=selMode?`<span class="fchk" aria-hidden="true">${isSel?"✓":""}</span>`:"";
   const pinTag=r.pin?`<span class="fpin" aria-hidden="true">📌</span>`:"";
   const starTag=r.fav?`<span class="fstar" aria-hidden="true">${ic("star",true)}</span>`:"";
-  li.innerHTML=`<button class="rb"><span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${pinTag}${starTag}<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`;
-  li.querySelector(".rb").onclick=()=>{if(li.dataset.dragged)return;r.opened=Date.now();openRecord(r)};
-  li.querySelector(".mv").onclick=()=>openRowMenu(r);
-  attachDrag(li,"file",r);
+  li.innerHTML=`<button class="rb">${chk}<span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${pinTag}${starTag}${selMode?"":`<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`}`;
+  li.querySelector(".rb").onclick=()=>{
+    if(selMode){if(selIds.has(r.id))selIds.delete(r.id);else selIds.add(r.id);updateSelUI();li.classList.toggle("selected",selIds.has(r.id));const c=li.querySelector(".fchk");if(c)c.textContent=selIds.has(r.id)?"✓":"";return}
+    if(li.dataset.dragged)return;r.opened=Date.now();openRecord(r);
+  };
+  const mv=li.querySelector(".mv");if(mv)mv.onclick=()=>openRowMenu(r);
+  if(!selMode)attachDrag(li,"file",r);
   return li;
 }
 function attachDrag(el,kind,item){
@@ -364,6 +382,7 @@ async function renderHome(){
   }
   let rec=a.filter(matchFilt);
   if(hQ){const lq=hQ.toLowerCase();rec=rec.filter(r=>r.name.toLowerCase().includes(lq))}
+  lastRecIds=rec.map(r=>r.id);updateSelUI();
   const ul=$("recL");ul.innerHTML="";
   if(!rec.length){ul.innerHTML=`<li class="empty">${esc(t("noMatches"))}</li>`;return}
   let gs=loadGroups().sort((x,y)=>(x.order??0)-(y.order??0));
@@ -458,7 +477,7 @@ function newFile(){
 function enterFocus(){document.body.classList.add("focus");document.body.classList.remove("showbar");$("exitRead").hidden=false;$("toc").hidden=true;setImmersive(true)}
 function leaveFocus(){const was=document.body.classList.contains("focus");document.body.classList.remove("focus","showbar");$("exitRead").hidden=true;if(was)setImmersive(false)}
 function show(rec,opts={}){
-  closeHomeSearch(true);closeFab();cleanupEditor();resetTz();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
+  closeHomeSearch(true);if(selMode){selMode=false;selIds.clear();updateSelUI()}closeFab();cleanupEditor();resetTz();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
   $("fname").textContent=rec.name;updReadingTime(rec);updProgress();updDirty();render();renderTopBar();
   const k=kind(),c=CAPS[k]||{};
   if(c.edit&&(opts.edit||S.openEdit))startEdit();else if(S.full&&(k==="md"||k==="txt"))enterFocus();
@@ -676,6 +695,37 @@ const openSortSheet=()=>openSheet(t("sortBy"),b=>{
   });
 });
 $("sortBtn").onclick=()=>{closeFab();openSortSheet()};
+$("selToggleBtn").onclick=()=>enterSelect();
+$("selCancelBtn").onclick=exitSelect;
+$("selAllBtn").onclick=()=>{
+  const allOn=lastRecIds.length>0&&lastRecIds.every(id=>selIds.has(id));
+  if(allOn)selIds.clear();else lastRecIds.forEach(id=>selIds.add(id));
+  renderHome();
+};
+$("selPinBtn").onclick=async()=>{
+  if(!selIds.size)return;
+  const all=await dbAll();const picked=all.filter(r=>selIds.has(r.id));
+  const targetPin=!picked.every(r=>r.pin);
+  for(const r of picked){r.pin=targetPin;await dbPut(toDb(r))}
+  exitSelect();
+};
+$("selGrpBtn").onclick=async()=>{
+  if(!selIds.size)return;
+  const gs=loadGroups(),auto=nextGroupName(gs);
+  const name=await askPrompt(t("groupNameT"),t("groupNamePh"),auto,t("createGroup"));
+  if(name===null)return;
+  const gid="grp-"+Date.now();gs.push({id:gid,name:name||auto,collapsed:false,order:gs.length});saveGroups(gs);
+  const all=await dbAll();for(const r of all)if(selIds.has(r.id)){r.groupId=gid;await dbPut(toDb(r))}
+  exitSelect();
+};
+$("selDelBtn").onclick=async()=>{
+  if(!selIds.size)return;
+  const n=selIds.size;
+  if(!await ask(t("remove"),`${n} ${t("files")} — ${t("appOnlyNote")}`,t("confirm")))return;
+  for(const id of selIds){try{await dbDel(id)}catch(e){}}
+  try{pruneEmptyGroups(await dbAll())}catch(e){}
+  toast(t("done"));exitSelect();
+};
 $("homeMoreBtn").onclick=()=>{closeFab();openSheet(t("more"),b=>{
   b.className="menu";
   const add=(icon,label,fn)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
@@ -786,7 +836,19 @@ $("resBtn").onclick=()=>{window.scrollTo(0,st.cur.pos);$("resume").hidden=true};
 $("pgn").onchange=e=>{if(st.pdf)jump(Math.max(1,Math.min(st.pdf.numPages,+e.target.value||1)))};
 addEventListener("click",e=>{if(!$("toc").hidden&&!e.target.closest("#toc,#bToc"))$("toc").hidden=true});
 initPinch({isEdit:()=>mode==="edit",commit:(k,v)=>setS(k,v)});
-addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("sheet").hidden)closeSheet();else if(!$("fabMenu").hidden)closeFab();else if(!$("toc").hidden)$("toc").hidden=true;else if(!$("hSearchWrap").hidden)closeHomeSearch();else if(!$("sbar").hidden)closeSearchAll();else if(document.body.classList.contains("focus"))leaveFocus()}});
+window.__vmHandleBack=()=>{
+  if(!$("sheet").hidden){closeSheet();return true}
+  if(selMode){exitSelect();return true}
+  if(!$("fabMenu").hidden){closeFab();return true}
+  if(!$("toc").hidden){$("toc").hidden=true;return true}
+  if(!$("sbar").hidden){closeSearchAll();return true}
+  if(!$("hSearchWrap").hidden){closeHomeSearch();return true}
+  if(document.body.classList.contains("focus")){leaveFocus();return true}
+  if(!$("reader").hidden){requestClose();return true}
+  if(tab!=="home"){showTab("home");return true}
+  return false;
+};
+addEventListener("keydown",e=>{if(e.key==="Escape")window.__vmHandleBack()});
 let sraf=0;
 addEventListener("scroll",()=>{
   if(!st.cur||mode==="edit")return;

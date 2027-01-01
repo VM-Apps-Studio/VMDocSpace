@@ -38,4 +38,6 @@ Object.assign(T.hi,{
   undo:"वापस लाएँ",removedToast:"लिस्ट से हटाई गई (फ़ोन की फ़ाइल सुरक्षित है)।",appOnlyNote:"केवल ऐप की लिस्ट और सेटिंग्स हटेंगी। फ़ोन की असली फ़ाइलें कभी डिलीट नहीं होंगी।",
   eraseTypeMsg:"ऐप की सारी हिस्ट्री, ग्रुप और सेटिंग्स मिटाने के लिए नीचे DELETE लिखिए। फ़ोन की असली फ़ाइलें सुरक्षित रहेंगी।",eraseTypePh:"DELETE लिखें",eraseBtn:"मिटाएँ"
 });
+Object.assign(T.en,{selFiles:"Select files",selAll:"Select all",deselAll:"None",pinShort:"Pin",grpShort:"Group",removeShort:"Remove",selectedN:"selected"});
+Object.assign(T.hi,{selFiles:"फ़ाइलें चुनें",selAll:"सब चुनें",deselAll:"कोई नहीं",pinShort:"पिन",grpShort:"ग्रुप",removeShort:"हटाएँ",selectedN:"चुनी गई"});
 export const t=k=>(T[S.lang]||T.en)[k]||T.en[k]||k;
