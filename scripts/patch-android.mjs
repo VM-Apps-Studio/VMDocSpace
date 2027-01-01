@@ -129,4 +129,14 @@ if (hasKs && !gr.includes("vmdocspace-debug.keystore")) {
   fs.writeFileSync(gradlePath, gr);
 }
 
+// 5. Stamp versionCode & versionName dynamically (so auto-updater always sees newer builds)
+const pkgJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const verName = process.env.APP_VERSION_NAME || pkgJson.version || "0.9.5";
+const verCode = parseInt(process.env.APP_VERSION_CODE || String(100 + (parseInt(process.env.GITHUB_RUN_NUMBER || "0", 10) || 1)), 10);
+gr = fs.readFileSync(gradlePath, "utf8");
+if (/versionCode\s+\d+/.test(gr)) gr = gr.replace(/versionCode\s+\d+/, `versionCode ${verCode}`);
+if (/versionName\s+"[^"]+"/.test(gr)) gr = gr.replace(/versionName\s+"[^"]+"/, `versionName "${verName}"`);
+fs.writeFileSync(gradlePath, gr);
+console.log(`VMDocSpace version stamped: v${verName} (versionCode ${verCode})`);
+
 console.log("VMDocSpace Android patch applied for package " + pkg);

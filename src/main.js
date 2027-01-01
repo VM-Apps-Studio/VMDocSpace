@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.4";
+const VERSION="0.9.5";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -466,9 +466,9 @@ $("eraseAll").onclick=async()=>{
   try{localStorage.removeItem("vmds");localStorage.removeItem("vmfolders")}catch(e){}
   Object.assign(S,DEFAULTS);applyUI();renderHome();refreshStorage();toast(t("done"));
 };
-$("updBtn").onclick=async()=>{
-  if(!isNative()){toast(t("updNone"));return}
-  toast(t("updChecking"));
+async function runUpdateCheck(manual){
+  if(!isNative()){if(manual)toast(t("updNone"));return}
+  if(manual)toast(t("updChecking"));
   try{
     const info=await checkForUpdates();
     if(info&&info.updateAvailable){
@@ -484,11 +484,12 @@ $("updBtn").onclick=async()=>{
           }catch(e){const m=e&&e.message?` (${e.message})`:"";toast(t("updErr")+m)}
         }));
       });
-    }else{
+    }else if(manual){
       toast(`${t("updNone")} (v${(info&&info.currentVersionName)||VERSION})`);
     }
-  }catch(e){const m=e&&e.message?` (${e.message})`:"";toast(t("updErr")+m)}
-};
+  }catch(e){if(manual){const m=e&&e.message?` (${e.message})`:"";toast(t("updErr")+m)}}
+}
+$("updBtn").onclick=()=>runUpdateCheck(true);
 $("licBtn").onclick=()=>openSheet(t("licT"),b=>{const u=document.createElement("ul");u.className="lic";u.innerHTML=LICENSES.map(([n,l])=>`<li>${esc(n)}<small>${esc(l)}</small></li>`).join("");b.append(u)});
 $("shX").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};
 
@@ -521,6 +522,7 @@ addEventListener("scroll",()=>{
 if(location.hash==="#reader")history.replaceState(null,"",location.pathname+location.search);
 applyUI();renderHome();initNative(openFiles);
 if(isNative()){let lastPct=-1;addUpdateProgressListener(p=>{const v=p&&typeof p.percent==="number"?p.percent:-1;if(v>=0&&(v===100||v-lastPct>=10)){lastPct=v;toast(`${t("updDownloading")} ${v}%`)}}).catch(()=>{})}
+if(isNative())setTimeout(()=>runUpdateCheck(false),1500);
 if("serviceWorker" in navigator&&location.protocol==="https:"&&!window.Capacitor){
   addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 }

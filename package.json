@@ -1,6 +1,6 @@
 {
   "name": "vmdocspace",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "private": true,
   "type": "module",
   "description": "VMDocSpace - view-only all-in-one file viewer (PDF, Markdown, Word, Excel, PowerPoint, code, CSV, JSON, images)",
@@ -14,8 +14,8 @@
     "android:patch": "node scripts/patch-android.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^9.2.1",
-    "@capacitor/core": "^9.2.1",
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
     "@codemirror/commands": "^6.5.0",
     "@codemirror/lang-markdown": "^6.2.5",
     "@codemirror/language": "^6.10.1",
@@ -37,7 +37,7 @@
     "xlsx": "0.18.5"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.2.1",
-    "vite": "^8.4.4"
+    "@capacitor/cli": "^6.1.2",
+    "vite": "^5.4.0"
   }
 }
