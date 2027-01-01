@@ -47,18 +47,13 @@ if (!man.includes(MARK)) {
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="content" />
-            <data android:scheme="file" />
 ${mimeData}
         </intent-filter>
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="content" />
-            <data android:scheme="file" />
-            <data android:host="*" />
             <data android:mimeType="*/*" />
 ${pathData}
         </intent-filter>
@@ -84,6 +79,16 @@ for (const perm of ["android.permission.INTERNET", "android.permission.REQUEST_I
   if (!man.includes(perm)) {
     man = man.replace(/<application\b/, `<uses-permission android:name="${perm}" />\n    <application`);
   }
+}
+if (!/android:usesCleartextTraffic=/.test(man)) {
+  man = man.replace(/<application\b/, '<application android:usesCleartextTraffic="false"');
+} else {
+  man = man.replace(/android:usesCleartextTraffic="true"/, 'android:usesCleartextTraffic="false"');
+}
+if (!/android:allowBackup=/.test(man)) {
+  man = man.replace(/<application\b/, '<application android:allowBackup="false"');
+} else {
+  man = man.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
 }
 fs.writeFileSync(manPath, man);
 
@@ -140,6 +145,9 @@ if (!gr.includes("VMDS_SIGNING_CONFIGURED")) {
             storePassword((System.getenv("KEYSTORE_PASSWORD") ?: "").trim() ?: "android")
             keyAlias((System.getenv("KEY_ALIAS") ?: "").trim() ?: "androiddebugkey")
             keyPassword((System.getenv("KEY_PASSWORD") ?: "").trim() ?: "android")
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
     }`;
   gr = gr.replace(/(\nandroid\s*\{)/, `$1${signingBlock}`);
