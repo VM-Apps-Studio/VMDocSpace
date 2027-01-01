@@ -21,7 +21,7 @@
     "@codemirror/language": "^6.10.1",
     "@codemirror/state": "^6.4.1",
     "@codemirror/view": "^6.26.3",
-    "@fontsource/inter": "^5.0.0",
+    "@fontsource/inter": "^6.0.1",
     "@fontsource/jetbrains-mono": "^6.0.1",
     "@fontsource/literata": "^6.0.1",
     "@fontsource/mukta": "^5.0.0",
