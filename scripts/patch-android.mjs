@@ -118,6 +118,13 @@ const hasRelKs = fs.existsSync(relKsPath);
 const gradlePath = path.join(android, "app/build.gradle");
 let gr = fs.readFileSync(gradlePath, "utf8");
 if (!gr.includes("VMDS_SIGNING_CONFIGURED")) {
+  // First inject signingConfig inside buildTypes { release { ... } } BEFORE adding signingConfigs { release { ... } }
+  const btIdx = gr.indexOf("buildTypes");
+  if (btIdx >= 0) {
+    const beforeBt = gr.slice(0, btIdx);
+    const fromBt = gr.slice(btIdx).replace(/(release\s*\{)/, `$1\n            debuggable false\n            signingConfig signingConfigs.release`);
+    gr = beforeBt + fromBt;
+  }
   const signingBlock = `
     // VMDS_SIGNING_CONFIGURED
     signingConfigs {
@@ -128,16 +135,14 @@ if (!gr.includes("VMDS_SIGNING_CONFIGURED")) {
             keyPassword "android"
         }
         release {
-            storeFile file(System.getenv("KEYSTORE_PATH") ?: "${hasRelKs ? "vmdocspace-release.keystore" : "vmdocspace-debug.keystore"}")
-            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "android"
-            keyAlias System.getenv("KEY_ALIAS") ?: "androiddebugkey"
-            keyPassword System.getenv("KEY_PASSWORD") ?: "android"
+            def ksFile = (System.getenv("KEYSTORE_PATH") ?: "").trim() ?: "${hasRelKs ? "vmdocspace-release.keystore" : "vmdocspace-debug.keystore"}"
+            storeFile file(ksFile)
+            storePassword((System.getenv("KEYSTORE_PASSWORD") ?: "").trim() ?: "android")
+            keyAlias((System.getenv("KEY_ALIAS") ?: "").trim() ?: "androiddebugkey")
+            keyPassword((System.getenv("KEY_PASSWORD") ?: "").trim() ?: "android")
         }
     }`;
   gr = gr.replace(/(\nandroid\s*\{)/, `$1${signingBlock}`);
-  if (/release\s*\{[^}]*\}/.test(gr)) {
-    gr = gr.replace(/(release\s*\{)/, `$1\n            debuggable false\n            signingConfig signingConfigs.release`);
-  }
   fs.writeFileSync(gradlePath, gr);
 }
 
