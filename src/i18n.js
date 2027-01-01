@@ -16,4 +16,6 @@ Object.assign(T.en,{searchFiles:"Filter files…",fAll:"All",fMd:"MD",fPdf:"PDF"
 Object.assign(T.hi,{searchFiles:"फाइलें खोजें…",fAll:"सभी",fMd:"MD",fPdf:"PDF",fOffice:"Office",fCode:"Code",fImg:"इमेज",sortRecent:"हालिया",sortName:"नाम",sortSize:"आकार",goHome:"हाल की फाइलें देखें",unfav:"पसंदीदा से हटाएँ",reopenErr:"यह फाइल दोबारा नहीं खुल सकी। हो सकता है यह हट गई हो या अनुमति समाप्त हो गई हो।"});
 Object.assign(T.en,{minRead:"min read",updDownloading:"Downloading update…"});
 Object.assign(T.hi,{minRead:"मिनट पढ़ाई",updDownloading:"अपडेट डाउनलोड हो रहा है…"});
+Object.assign(T.en,{navFolders:"Folders",add:"Add",noDocsYet:"No documents yet",noMatches:"No matching files.",sortBy:"Sort"});
+Object.assign(T.hi,{navFolders:"फोल्डर",add:"जोड़ें",noDocsYet:"अभी कोई डॉक्यूमेंट नहीं",noMatches:"कोई मिलती फाइल नहीं मिली।",sortBy:"क्रम"});
 export const t=k=>(T[S.lang]||T.en)[k]||T.en[k]||k;

@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.10";
+const VERSION="0.9.11";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -102,7 +102,7 @@ function applyUI(){
   $("langV").textContent=S.lang==="hi"?"हिन्दी":"English";
   $("rfs").value=S.rfs;$("rfsV").textContent=S.rfs+"%";$("cfs").value=S.cfs;$("cfsV").textContent=S.cfs+"%";$("ets").value=S.ets;$("etsV").textContent=S.ets+"%";
   $("tgLn").checked=S.ln;$("tgWrap").checked=S.wrap;$("tgFull").checked=S.full;$("tgOpenEdit").checked=S.openEdit;$("tgFmt").checked=S.fmtBar;$("tgSimple").checked=S.simple;
-  $("verV").textContent="v"+VERSION;$("foldBtn").hidden=!isNative();
+  $("verV").textContent="v"+VERSION;$("navFold").hidden=!isNative();
   renderHomeControls();
   buildFbar();$("fbar").hidden=!(mode==="edit"&&(oed&&oed.tools?true:S.fmtBar));
   if(st.cur)renderTopBar();
@@ -139,8 +139,8 @@ function renderHomeControls(){
   if(fc){
     fc.innerHTML=FILTS.map(([v,k])=>`<button type="button" class="fchip${hFilt===v?" on":""}" data-f="${v}" role="tab" aria-selected="${hFilt===v}">${esc(t(k))}</button>`).join("");
   }
-  const sb=$("sortBtn");
-  if(sb)sb.textContent=t({recent:"sortRecent",name:"sortName",size:"sortSize"}[hSort]||"sortRecent");
+  const sl=$("sortLbl");
+  if(sl)sl.textContent=t({recent:"sortRecent",name:"sortName",size:"sortSize"}[hSort]||"sortRecent");
 }
 function openRowMenu(r){
   openSheet(r.name,b=>{
@@ -163,12 +163,25 @@ async function renderHome(){
   let a=[];try{a=await dbAll()}catch(e){}
   const favs=a.filter(r=>r.fav).sort((x,y)=>y.opened-x.opened);
   fill($("favL"),favs,"noFavs",true);
+  const hasFiles=a.length>0;
+  $("hFilter").hidden=!hasFiles;
+  $("recHead").hidden=!hasFiles;
+  $("recL").hidden=!hasFiles;
+  $("homeEmpty").hidden=hasFiles;
+  if(!hasFiles){
+    const he=$("homeEmpty");
+    he.innerHTML=`<div class="he-ic">${ic("file")}</div><h3>${esc(t("noDocsYet"))}</h3><p>${esc(t("noRecents"))}</p><button type="button" class="btn filled inline-btn" id="heOpen">${ic("openFile")}<span>${esc(t("open"))}</span></button><div class="he-links"><button type="button" class="link" id="heNew">${esc(t("newFile"))}</button><span class="he-dot">·</span><button type="button" class="link" id="heSample">${esc(t("sample"))}</button></div>`;
+    he.querySelector("#heOpen").onclick=triggerOpen;
+    he.querySelector("#heNew").onclick=newFile;
+    he.querySelector("#heSample").onclick=openSample;
+    return;
+  }
   let rec=a.filter(matchFilt);
   if(hQ){const lq=hQ.toLowerCase();rec=rec.filter(r=>r.name.toLowerCase().includes(lq))}
   if(hSort==="name")rec.sort((x,y)=>x.name.localeCompare(y.name));
   else if(hSort==="size")rec.sort((x,y)=>(y.size||0)-(x.size||0));
   else rec.sort((x,y)=>y.opened-x.opened);
-  fill($("recL"),rec.slice(0,50),"noRecents",false);
+  fill($("recL"),rec.slice(0,50),"noMatches",false);
 }
 function fill(ul,a,empty,isFav){
   ul.innerHTML="";
@@ -423,25 +436,47 @@ const setFs=d=>{
 };
 
 /* ---------- events: home and tabs ---------- */
-$("openBtn").onclick=()=>{if(isNative())pickFiles().then(fs=>{if(fs.length)openFiles(fs)}).catch(()=>{});else $("file").click()};
-$("file").onchange=e=>{const l=[...e.target.files];e.target.value="";openFiles(l)};
-$("newBtn").onclick=newFile;
-$("foldBtn").onclick=()=>showFolders({mode:"open",onFile:f=>openFiles([f])});
-$("sampleBtn").onclick=async()=>{
+const triggerOpen=()=>{closeFab();if(isNative())pickFiles().then(fs=>{if(fs.length)openFiles(fs)}).catch(()=>{});else $("file").click()};
+const openSample=async()=>{
   const r={id:"sample-demo.md|demo",name:"sample-demo.md",size:SAMPLE.length,text:SAMPLE,saved:SAMPLE,uri:null,opened:Date.now(),fav:false,pos:0};
   try{const o=await dbGet(r.id);if(o){r.fav=!!o.fav;r.pos=o.pos||0}await dbPut(toDb(r))}catch(e){}
   show(r);
 };
-$("clearRecBtn").onclick=async()=>{
-  if(!await ask(t("clear"),t("clearRec"),t("confirm")))return;
-  try{for(const r of await dbAll())if(!r.fav)await dbDel(r.id)}catch(e){}
-  renderHome();
+const setFab=open=>{
+  $("fabMenu").hidden=!open;$("fabScrim").hidden=!open;
+  $("fabBtn").classList.toggle("open",open);$("fabBtn").setAttribute("aria-expanded",String(open));
 };
+const closeFab=()=>setFab(false);
+$("fabBtn").onclick=()=>setFab($("fabMenu").hidden);
+$("fabScrim").onclick=closeFab;
+$("fabOpen").onclick=triggerOpen;
+$("fabNew").onclick=()=>{closeFab();newFile()};
+$("file").onchange=e=>{const l=[...e.target.files];e.target.value="";openFiles(l)};
+$("homeSearchBtn").onclick=()=>{
+  const wrap=$("hSearchWrap");const open=wrap.hidden;
+  wrap.hidden=!open;$("homeSearchBtn").setAttribute("aria-expanded",String(open));
+  if(open)$("hfq").focus();
+  else if(hQ){$("hfq").value="";$("hfqClear").hidden=true;hQ="";renderHome()}
+};
+$("homeMoreBtn").onclick=()=>openSheet(t("more"),b=>{
+  b.className="menu";
+  const add=(icon,label,fn)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
+  const curSort=t({recent:"sortRecent",name:"sortName",size:"sortSize"}[hSort]||"sortRecent");
+  add("list",`${t("sortBy")}: ${curSort}`,()=>{hSort=SORTS[(SORTS.indexOf(hSort)+1)%SORTS.length];renderHome()});
+  add("book",t("sample"),openSample);
+  add("trash",t("clear"),async()=>{
+    if(!await ask(t("clear"),t("clearRec"),t("confirm")))return;
+    try{for(const r of await dbAll())if(!r.fav)await dbDel(r.id)}catch(e){}
+    renderHome();
+  });
+});
 $("hFilter").onclick=e=>{const b=e.target.closest(".fchip");if(!b)return;hFilt=b.dataset.f;renderHome()};
-$("sortBtn").onclick=()=>{hSort=SORTS[(SORTS.indexOf(hSort)+1)%SORTS.length];renderHome()};
 let hqt;$("hfq").oninput=e=>{$("hfqClear").hidden=!e.target.value;hQ=e.target.value.trim();clearTimeout(hqt);hqt=setTimeout(renderHome,120)};
 $("hfqClear").onclick=()=>{$("hfq").value="";$("hfqClear").hidden=true;hQ="";renderHome();$("hfq").focus()};
-$("navHome").onclick=()=>showTab("home");$("navFav").onclick=()=>showTab("fav");$("navSet").onclick=()=>showTab("set");
+$("navHome").onclick=()=>{closeFab();showTab("home")};
+$("navFold").onclick=()=>{closeFab();showFolders({mode:"open",onFile:f=>openFiles([f])})};
+$("navFav").onclick=()=>{closeFab();showTab("fav")};
+$("navSet").onclick=()=>{closeFab();showTab("set")};
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer&&e.dataTransfer.files.length)openFiles([...e.dataTransfer.files])});
 
@@ -509,7 +544,7 @@ $("resBtn").onclick=()=>{window.scrollTo(0,st.cur.pos);$("resume").hidden=true};
 $("pgn").onchange=e=>{if(st.pdf)jump(Math.max(1,Math.min(st.pdf.numPages,+e.target.value||1)))};
 addEventListener("click",e=>{if(!$("toc").hidden&&!e.target.closest("#toc,#bToc"))$("toc").hidden=true});
 initPinch({isEdit:()=>mode==="edit",commit:(k,v)=>setS(k,v)});
-addEventListener("keydown",e=>{if(e.key==="Escape"){$("toc").hidden=true;closeSheet();if(document.body.classList.contains("focus"))leaveFocus()}});
+addEventListener("keydown",e=>{if(e.key==="Escape"){closeFab();$("toc").hidden=true;closeSheet();if(document.body.classList.contains("focus"))leaveFocus()}});
 let sraf=0;
 addEventListener("scroll",()=>{
   if(!st.cur||mode==="edit")return;
