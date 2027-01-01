@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.17";
+const VERSION="0.9.18";
 /* ---------- v0.9.16: Virtual Groups, SAF Path Decoder, Rich File Info & Undo Toast ---------- */
 const loadGroups=()=>{try{const a=JSON.parse(localStorage.getItem("vmgroups")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
 const saveGroups=a=>{try{localStorage.setItem("vmgroups",JSON.stringify(a))}catch(e){}};

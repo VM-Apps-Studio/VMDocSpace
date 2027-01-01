@@ -26,22 +26,19 @@ const manPath = path.join(android, "app/src/main/AndroidManifest.xml");
 let man = fs.readFileSync(manPath, "utf8");
 const MARK = "<!-- VMDocSpace file filters -->";
 if (!man.includes(MARK)) {
+  // Safe document/media MIME types only (script/executable & html MIMEs omitted to avoid false-positive flags;
+  // those files remain fully openable from the in-app Open File picker and Folders browser).
   const mimes = [
     "application/pdf", "text/markdown", "text/x-markdown", "text/plain", "text/csv", "text/comma-separated-values",
-    "text/tab-separated-values", "application/json", "text/html", "text/xml", "application/xml", "text/css",
-    "text/javascript", "application/javascript", "application/x-javascript", "text/x-python", "text/x-sql",
-    "application/x-yaml", "text/yaml", "text/x-yaml", "application/x-sh",
+    "text/tab-separated-values", "application/json", "text/xml", "application/xml",
+    "application/x-yaml", "text/yaml", "text/x-yaml",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.ms-excel",
     "image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/bmp",
   ];
-  const exts = ["md", "markdown", "mdown", "txt", "csv", "tsv", "json", "yaml", "yml", "log", "docx", "xlsx", "xls", "pptx", "pdf"];
   const mimeData = mimes.map((m) => `            <data android:mimeType="${m}" />`).join("\n");
-  const pathData = exts
-    .flatMap((e) => [0, 1, 2, 3].map((n) => `            <data android:pathPattern="${".*\\\\.".repeat(n)}.*\\\\.${e}" />`))
-    .join("\n");
   const block = `
         ${MARK}
         <intent-filter>
@@ -49,13 +46,6 @@ if (!man.includes(MARK)) {
             <category android:name="android.intent.category.DEFAULT" />
             <data android:scheme="content" />
 ${mimeData}
-        </intent-filter>
-        <intent-filter>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.DEFAULT" />
-            <data android:scheme="content" />
-            <data android:mimeType="*/*" />
-${pathData}
         </intent-filter>
         <intent-filter>
             <action android:name="android.intent.action.SEND" />
@@ -162,6 +152,6 @@ gr = fs.readFileSync(gradlePath, "utf8");
 if (/versionCode\s+\d+/.test(gr)) gr = gr.replace(/versionCode\s+\d+/, `versionCode ${verCode}`);
 if (/versionName\s+"[^"]+"/.test(gr)) gr = gr.replace(/versionName\s+"[^"]+"/, `versionName "${verName}"`);
 fs.writeFileSync(gradlePath, gr);
-console.log(`VMDocSpace version stamped: v${verName} (versionCode ${verCode})`);
+console.log(`VMDocSpace version stamped: v${verName} (versionCode ${verCode}) | Release KS: ${hasRelKs}`);
 
 console.log("VMDocSpace Android patch applied for package " + pkg);
