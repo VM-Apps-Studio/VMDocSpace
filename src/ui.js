@@ -3,7 +3,7 @@ import {t} from "./i18n.js";
 let onShClose=null;
 export const mkBtn=(label,cls,fn)=>{const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;b.onclick=fn;return b};
 export function openSheet(title,build,onClose){$("shT").textContent=title;const b=$("shB");b.innerHTML="";b.className="";onShClose=onClose||null;build(b);$("sheet").hidden=false}
-export function closeSheet(){if($("sheet").hidden)return;$("sheet").hidden=true;const f=onShClose;onShClose=null;if(f)f()}
+export function closeSheet(){if($("sheet").hidden)return;$("sheet").hidden=true;$("sheet").classList.remove("center");const f=onShClose;onShClose=null;if(f)f()}
 // Two-button confirm. Resolves true only when the confirm button is used.
 export const ask=(title,msg,okLabel)=>new Promise(res=>{
   let done=false;

@@ -23,11 +23,12 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.16";
+const VERSION="0.9.17";
 /* ---------- v0.9.16: Virtual Groups, SAF Path Decoder, Rich File Info & Undo Toast ---------- */
 const loadGroups=()=>{try{const a=JSON.parse(localStorage.getItem("vmgroups")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
 const saveGroups=a=>{try{localStorage.setItem("vmgroups",JSON.stringify(a))}catch(e){}};
 const nextGroupName=gs=>{let n=1;const used=new Set(gs.map(g=>g.name.toLowerCase()));while(used.has("group "+n))n++;return "Group "+n};
+const pruneEmptyGroups=all=>{const used=new Set(all.map(x=>x.groupId).filter(Boolean));const gs=loadGroups(),kept=gs.filter(g=>used.has(g.id));if(kept.length!==gs.length)saveGroups(kept)};
 function decodeSafPath(uri){
   if(!uri)return"";
   try{
@@ -201,6 +202,7 @@ async function refreshStorage(){
 /* ---------- tabs ---------- */
 function showTab(n){
   tab=n;
+  if(n!=="home")closeHomeSearch(true);
   [["home","home","navHome"],["fav","favTab","navFav"],["set","setTab","navSet"]].forEach(([k,id,nb])=>{$(id).hidden=k!==n;$(nb).classList.toggle("on",k===n)});
   window.scrollTo(0,0);
   if(n==="set")refreshStorage();else renderHome();
@@ -236,9 +238,10 @@ function openRowMenu(r){
     add("info",t("fileInfo"),()=>renderRichInfo(r,false));
     add("trash",t("remove"),async()=>{
       const backup={...r};
-      try{await dbDel(r.id)}catch(e){}
+      const grpBackup=r.groupId?loadGroups().find(g=>g.id===r.groupId):null;
+      try{await dbDel(r.id);pruneEmptyGroups(await dbAll())}catch(e){}
       renderHome();
-      toastUndo(t("removedToast"),async()=>{try{await dbPut(backup)}catch(e){}renderHome()});
+      toastUndo(t("removedToast"),async()=>{try{if(grpBackup){const gs=loadGroups();if(!gs.some(g=>g.id===grpBackup.id)){gs.push(grpBackup);saveGroups(gs)}}await dbPut(backup)}catch(e){}renderHome()});
     });
   });
 }
@@ -398,8 +401,9 @@ function fill(ul,a,empty,isFav){
   }
   for(const r of a){
     const li=document.createElement("li");li.className="row";
+    const pinTag=r.pin?`<span class="fpin" aria-hidden="true">📌</span>`:"";
     const starTag=r.fav?`<span class="fstar" aria-hidden="true">${ic("star",true)}</span>`:"";
-    li.innerHTML=`<button class="rb"><span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${starTag}<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`;
+    li.innerHTML=`<button class="rb"><span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${pinTag}${starTag}<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`;
     li.querySelector(".rb").onclick=()=>{r.opened=Date.now();openRecord(r)};
     li.querySelector(".mv").onclick=()=>openRowMenu(r);
     ul.append(li);
@@ -415,7 +419,7 @@ async function openFiles(fl){
     let text="",buf=null;
     try{if(BINARY.includes(k))buf=await f.arrayBuffer();else{if(f.size>5242880){toast(`${f.name} ${t("big")}`);continue}text=await f.text()}}catch(e){toast(`${t("readErr")} ${f.name}`);continue}
     const uri=f.vmUri||null,id=uri||"web|"+f.name;let old=null;try{old=await dbGet(id)}catch(e){}
-    last={id,name:f.name,size:f.size,text,buf,uri,opened:Date.now(),fav:old?!!old.fav:false,pos:old?old.pos||0:0};
+    last={id,name:f.name,size:f.size,text,buf,uri,opened:Date.now(),fav:old?!!old.fav:false,pin:old?!!old.pin:false,groupId:old?old.groupId||null:null,manualOrder:old&&old.manualOrder!=null?old.manualOrder:null,pos:old?old.pos||0:0};
     if(isTextKind(k))last.saved=text;
     if(old&&old.draft!=null&&old.draft!==text)last.draft=old.draft;
     try{const o=toDb(last);if(last.draft!=null)o.draft=last.draft;await dbPut(o)}catch(e){toast(t("storeErr"))}
@@ -454,7 +458,7 @@ function newFile(){
 function enterFocus(){document.body.classList.add("focus");document.body.classList.remove("showbar");$("exitRead").hidden=false;$("toc").hidden=true;setImmersive(true)}
 function leaveFocus(){const was=document.body.classList.contains("focus");document.body.classList.remove("focus","showbar");$("exitRead").hidden=true;if(was)setImmersive(false)}
 function show(rec,opts={}){
-  cleanupEditor();resetTz();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
+  closeHomeSearch(true);closeFab();cleanupEditor();resetTz();st.cur=rec;$("app").hidden=true;$("reader").hidden=false;leaveFocus();
   $("fname").textContent=rec.name;updReadingTime(rec);updProgress();updDirty();render();renderTopBar();
   const k=kind(),c=CAPS[k]||{};
   if(c.edit&&(opts.edit||S.openEdit))startEdit();else if(S.full&&(k==="md"||k==="txt"))enterFocus();
@@ -463,7 +467,7 @@ function show(rec,opts={}){
   $("resume").hidden=!(rec.pos>300)||mode==="edit";
 }
 function render(){
-  const doc=$("doc");doc.innerHTML="";doc.className="md";closePdf();closeImage();st.heads=[];st.hits=[];closeSearch(true);
+  const doc=$("doc");doc.innerHTML="";doc.className="md";closePdf();closeImage();st.heads=[];st.hits=[];closeSearchAll(true);
   if(kind()==="md")renderMarkdown(doc);else renderOther(doc);
   buildToc();
 }
@@ -499,7 +503,7 @@ async function toggleMode(){
 }
 async function startEdit(){
   const r=st.cur;if(!r||!(CAPS[kind()]||{}).edit||mode==="edit")return;
-  closeSearch(true);$("toc").hidden=true;leaveFocus();mode="edit";document.body.classList.add("editing");
+  closeSearchAll(true);$("toc").hidden=true;leaveFocus();mode="edit";document.body.classList.add("editing");
   const host=$("editor");host.innerHTML="";host.hidden=false;
   if((CAPS[kind()]||{}).office){
     $("fbar").hidden=true;
@@ -511,7 +515,7 @@ async function startEdit(){
   renderTopBar();ed.focus();
 }
 function stopEdit(){
-  if(!ed&&!oed)return;syncText();cleanupEditor();closeSearch(true);render();renderTopBar();
+  if(!ed&&!oed)return;syncText();cleanupEditor();closeSearchAll(true);render();renderTopBar();
 }
 function cleanupEditor(){
   clearTimeout(dt);if(ed){ed.destroy();ed=null}if(oed){oed.destroy();oed=null;buildFbar()}
@@ -576,7 +580,7 @@ async function requestClose(){
 }
 function toHome(){
   cleanupEditor();st.cur=null;closePdf();closeImage();$("pgbar").hidden=true;leaveFocus();$("toc").hidden=true;
-  closeSearch(true);$("reader").hidden=true;$("app").hidden=false;showTab(tab);
+  closeSearchAll(true);$("reader").hidden=true;$("app").hidden=false;showTab(tab);
 }
 
 /* ---------- menu, info, contents, search ---------- */
@@ -615,8 +619,8 @@ function openToc(){
     $("toc").hidden=false;spy();
   }else $("toc").hidden=true;
 }
-function toggleSearch(){const s=$("sbar");s.hidden=!s.hidden;if(!s.hidden)$("q").focus();else closeSearchAll()}
-function closeSearchAll(){$("topbar").hidden=false;closeSearch(false);$("qClear").hidden=true;eh={q:"",pos:[],i:0}}
+function toggleSearch(){const s=$("sbar");if(s.hidden){s.hidden=false;$("topbar").hidden=true;$("q").focus()}else closeSearchAll()}
+function closeSearchAll(quiet=false){$("topbar").hidden=false;closeSearch(quiet);$("qClear").hidden=true;eh={q:"",pos:[],i:0}}
 function editFind(q){
   eh={q,pos:[],i:0};
   if(q&&ed){const a=ed.getText().toLowerCase(),lq=q.toLowerCase();let i=a.indexOf(lq);while(i>=0&&eh.pos.length<5000){eh.pos.push(i);i=a.indexOf(lq,i+lq.length)}}
@@ -647,20 +651,21 @@ const setFab=open=>{
   $("fabBtn").classList.toggle("open",open);$("fabBtn").setAttribute("aria-expanded",String(open));
 };
 const closeFab=()=>setFab(false);
-$("fabBtn").onclick=()=>setFab($("fabMenu").hidden);
+$("fabBtn").onclick=()=>{const willOpen=$("fabMenu").hidden;if(willOpen&&!$("hSearchWrap").hidden)closeHomeSearch();setFab(willOpen)};
 $("fabScrim").onclick=closeFab;
 $("fabOpen").onclick=triggerOpen;
 $("fabNew").onclick=()=>{closeFab();newFile()};
 $("file").onchange=e=>{const l=[...e.target.files];e.target.value="";openFiles(l)};
-const closeHomeSearch=()=>{
+const closeHomeSearch=(skipRender=false)=>{
   $("hbMain").hidden=false;$("hSearchWrap").hidden=true;$("homeSearchBtn").setAttribute("aria-expanded","false");
-  if(hQ){$("hfq").value="";$("hfqClear").hidden=true;hQ="";renderHome()}
+  if(hQ){$("hfq").value="";$("hfqClear").hidden=true;hQ="";if(!skipRender)renderHome()}
 };
 $("homeSearchBtn").onclick=()=>{
+  closeFab();
   $("hbMain").hidden=true;$("hSearchWrap").hidden=false;$("homeSearchBtn").setAttribute("aria-expanded","true");
   $("hfq").focus();
 };
-$("homeSearchBack").onclick=closeHomeSearch;
+$("homeSearchBack").onclick=()=>closeHomeSearch();
 const openSortSheet=()=>openSheet(t("sortBy"),b=>{
   b.className="menu";
   [["recent","sortRecent"],["az","sortAz"],["za","sortZa"],["size","sortSize"],["type","sortType"]].forEach(([v,k])=>{
@@ -670,8 +675,8 @@ const openSortSheet=()=>openSheet(t("sortBy"),b=>{
     b.append(o);
   });
 });
-$("sortBtn").onclick=openSortSheet;
-$("homeMoreBtn").onclick=()=>openSheet(t("more"),b=>{
+$("sortBtn").onclick=()=>{closeFab();openSortSheet()};
+$("homeMoreBtn").onclick=()=>{closeFab();openSheet(t("more"),b=>{
   b.className="menu";
   const add=(icon,label,fn)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
   add("book",t("sample"),openSample);
@@ -679,10 +684,10 @@ $("homeMoreBtn").onclick=()=>openSheet(t("more"),b=>{
     const all=await dbAll();const victims=all.filter(r=>!r.fav&&!r.pin);
     if(!victims.length){toast(t("done"));return}
     if(!await ask(t("clear"),`${victims.length} ${t("files")} — ${t("appOnlyNote")}`,t("confirm")))return;
-    try{for(const r of victims)await dbDel(r.id)}catch(e){}
+    try{for(const r of victims)await dbDel(r.id);pruneEmptyGroups(await dbAll())}catch(e){}
     renderHome();
   });
-});
+});}
 $("hFilter").onclick=e=>{const b=e.target.closest(".fchip");if(!b)return;hFilt=b.dataset.f;renderHome()};
 let hqt;$("hfq").oninput=e=>{$("hfqClear").hidden=!e.target.value;hQ=e.target.value.trim();clearTimeout(hqt);hqt=setTimeout(renderHome,120)};
 $("hfqClear").onclick=()=>{$("hfq").value="";$("hfqClear").hidden=true;hQ="";renderHome();$("hfq").focus()};
@@ -707,7 +712,7 @@ $("tgOpenEdit").onchange=e=>setS("openEdit",e.target.checked);$("tgFmt").onchang
 $("clearSaved").onclick=async()=>{
   const all=await dbAll();
   if(!await ask(t("clearSaved"),`${all.length} ${t("files")} — ${t("appOnlyNote")}`,t("confirm")))return;
-  try{await dbClear()}catch(e){}renderHome();refreshStorage();toast(t("done"));
+  try{await dbClear();localStorage.removeItem("vmgroups")}catch(e){}renderHome();refreshStorage();toast(t("done"));
 };
 $("eraseAll").onclick=async()=>{
   if(!await askDeleteConfirm(t("eraseT"),t("eraseTypeMsg")))return;
@@ -769,7 +774,7 @@ const closeSh=()=>{closeSheet();$("sheet").classList.remove("center")};$("shX").
 addEventListener("hashchange",()=>{
   if(location.hash!=="#reader"&&!$("reader").hidden){if(isDirty()){location.hash="reader";requestClose()}else toHome()}
 });
-$("sxBtn").onclick=closeSearchAll;
+$("sxBtn").onclick=()=>closeSearchAll();
 $("qClear").onclick=()=>{const q=$("q");q.value="";$("qClear").hidden=true;if(mode==="edit")editFind("");else if(kind()==="pdf")pdfSearch("");else search("");q.focus()};
 let qt;$("q").oninput=e=>{$("qClear").hidden=!e.target.value;const q=e.target.value.trim();clearTimeout(qt);qt=setTimeout(()=>{if(mode==="edit")editFind(q);else if(kind()==="pdf")pdfSearch(q);else search(q)},180)};
 $("q").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doStep(e.shiftKey?-1:1)}};
@@ -781,7 +786,7 @@ $("resBtn").onclick=()=>{window.scrollTo(0,st.cur.pos);$("resume").hidden=true};
 $("pgn").onchange=e=>{if(st.pdf)jump(Math.max(1,Math.min(st.pdf.numPages,+e.target.value||1)))};
 addEventListener("click",e=>{if(!$("toc").hidden&&!e.target.closest("#toc,#bToc"))$("toc").hidden=true});
 initPinch({isEdit:()=>mode==="edit",commit:(k,v)=>setS(k,v)});
-addEventListener("keydown",e=>{if(e.key==="Escape"){closeFab();$("toc").hidden=true;closeSheet();if(document.body.classList.contains("focus"))leaveFocus()}});
+addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("sheet").hidden)closeSheet();else if(!$("fabMenu").hidden)closeFab();else if(!$("toc").hidden)$("toc").hidden=true;else if(!$("hSearchWrap").hidden)closeHomeSearch();else if(!$("sbar").hidden)closeSearchAll();else if(document.body.classList.contains("focus"))leaveFocus()}});
 let sraf=0;
 addEventListener("scroll",()=>{
   if(!st.cur||mode==="edit")return;
