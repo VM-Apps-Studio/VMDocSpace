@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.11";
+const VERSION="0.9.12";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -239,7 +239,14 @@ async function openRecord(r,opts={}){
   }
   show(r,opts);
 }
-function newFile(){show({id:"new-"+Date.now(),name:"untitled.md",size:0,text:"",saved:"",buf:null,uri:null,opened:Date.now(),fav:false,pos:0},{edit:true})}
+function newFile(){
+  openSheet(t("chooseType"),b=>{
+    b.className="menu";
+    const mk=(ext,label)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic("file")}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();show({id:"new-"+Date.now(),name:"untitled."+ext,size:0,text:"",saved:"",buf:null,uri:null,opened:Date.now(),fav:false,pos:0},{edit:true})};b.append(o)};
+    mk("md",t("newMd"));
+    mk("txt",t("newTxt"));
+  });
+}
 
 /* ---------- reader: modes and toolbar ---------- */
 function enterFocus(){document.body.classList.add("focus");document.body.classList.remove("showbar");$("exitRead").hidden=false;$("toc").hidden=true;setImmersive(true)}

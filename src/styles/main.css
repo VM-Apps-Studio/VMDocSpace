@@ -456,3 +456,12 @@ body.editing .rprog,.focus .rprog{display:none}
 .fab-iic svg{width:19px;height:19px}
 .fab{transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .15s ease}
 .fab.open{transform:rotate(45deg)}
+
+/* ---------- v0.9.12 Universal Table Scrolling & Smooth PDF Viewer ---------- */
+.md .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.md .tw table{width:max-content;min-width:100%;border-collapse:collapse}
+.md .tw th,.md .tw td{min-width:112px;max-width:300px;word-break:normal;overflow-wrap:break-word;vertical-align:top;padding:9px 12px;line-height:1.45}
+.md .tw th{white-space:nowrap}
+.md.wide.pdfv{max-width:100%;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:12px 8px 96px;display:flex;flex-direction:column;align-items:center}
+.pdfv .pg{flex:none;margin:0 0 12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.22);border-radius:6px;overflow:hidden}
+.pdfv .pg canvas{display:block;width:100%;height:100%}

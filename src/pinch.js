@@ -42,14 +42,14 @@ export function initPinch({isEdit,commit}){
     else if(k==="rfs")root.style.setProperty("--fs",(18*pct(base*ratio)/100).toFixed(1)+"px");
     else if(k==="cfs")root.style.setProperty("--cfs",(14*pct(base*ratio)/100).toFixed(1)+"px");
     else if(k==="image")setImageZoom(base*ratio);
-    else if(k==="pdf"){const d=$("doc"),r=d.getBoundingClientRect();d.style.transformOrigin=(cx-r.left)+"px "+(cy-r.top)+"px";d.style.transform="scale("+ratio+")"}
+    else if(k==="pdf"){const d=$("doc");d.style.transformOrigin="center top";d.style.transform="scale("+ratio+")"}
     else root.style.setProperty("--tz",String(Math.max(.5,Math.min(3,base*ratio))));
     if(k!=="pdf")keep();
   },{passive:false});
   const end=()=>{
     if(!d0)return;d0=0;
     if(k==="ets"||k==="rfs"||k==="cfs")commit(k,Math.round(pct(base*ratio)/5)*5);
-    else if(k==="pdf"){$("doc").style.transform="";zoomPdf(ratio,true)}
+    else if(k==="pdf"){$("doc").style.transform="";$("doc").style.transformOrigin="";zoomPdf(ratio,false)}
     else if(k!=="image")tz=Math.max(.5,Math.min(3,base*ratio));
     keep();
   };

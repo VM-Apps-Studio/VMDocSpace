@@ -18,4 +18,6 @@ Object.assign(T.en,{minRead:"min read",updDownloading:"Downloading update…"});
 Object.assign(T.hi,{minRead:"मिनट पढ़ाई",updDownloading:"अपडेट डाउनलोड हो रहा है…"});
 Object.assign(T.en,{navFolders:"Folders",add:"Add",noDocsYet:"No documents yet",noMatches:"No matching files.",sortBy:"Sort"});
 Object.assign(T.hi,{navFolders:"फोल्डर",add:"जोड़ें",noDocsYet:"अभी कोई डॉक्यूमेंट नहीं",noMatches:"कोई मिलती फाइल नहीं मिली।",sortBy:"क्रम"});
+Object.assign(T.en,{newMd:"Markdown (.md)",newTxt:"Plain text (.txt)",chooseType:"Choose file type"});
+Object.assign(T.hi,{newMd:"Markdown (.md)",newTxt:"सादा टेक्स्ट (.txt)",chooseType:"फ़ाइल का प्रकार चुनें"});
 export const t=k=>(T[S.lang]||T.en)[k]||T.en[k]||k;
