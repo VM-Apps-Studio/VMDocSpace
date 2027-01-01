@@ -78,6 +78,12 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: VMDocSpace-release-apk
+          path: ${{ env.APK_NAME }}
+
       - name: Publish APK & update versions.json
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
