@@ -37,12 +37,9 @@
         </div>
       </div>
       <div class="sel-bar" id="selBar" hidden>
+        <button type="button" class="ib" id="selCancelBtn" data-ic="x" data-ia="cancel"></button>
         <span class="sel-cnt" id="selCnt">0</span>
         <button type="button" class="sel-pill" id="selAllBtn" data-i="selAll"></button>
-        <button type="button" class="sel-pill" id="selPinBtn" data-i="pinShort"></button>
-        <button type="button" class="sel-pill" id="selGrpBtn" data-i="grpShort"></button>
-        <button type="button" class="sel-pill danger" id="selDelBtn" data-i="removeShort"></button>
-        <button type="button" class="ib" id="selCancelBtn" data-ic="x" data-ia="cancel"></button>
       </div>
     </div>
     <ul id="recL" class="list" hidden></ul>
@@ -51,6 +48,11 @@
     <div class="fab-menu" id="fabMenu" hidden>
       <button type="button" class="fab-item" id="fabNew"><span class="fab-itxt" data-i="newFile"></span><span class="fab-iic" data-ic="edit"></span></button>
       <button type="button" class="fab-item" id="fabOpen"><span class="fab-itxt" data-i="open"></span><span class="fab-iic" data-ic="openFile"></span></button>
+    </div>
+    <div class="sel-dock" id="selDock" hidden>
+      <button type="button" class="sel-dact" id="selPinBtn"><span data-ic="up"></span><span data-i="pinShort"></span></button>
+      <button type="button" class="sel-dact" id="selGrpBtn"><span data-ic="folder"></span><span data-i="grpShort"></span></button>
+      <button type="button" class="sel-dact danger" id="selDelBtn"><span data-ic="trash"></span><span data-i="removeShort"></span></button>
     </div>
     <button class="fab" id="fabBtn" type="button" aria-expanded="false" data-ia="add"><span data-ic="plus"></span></button>
   </section>
