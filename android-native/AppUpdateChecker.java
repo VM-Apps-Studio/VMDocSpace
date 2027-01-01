@@ -129,8 +129,10 @@ public final class AppUpdateChecker {
                 String currentName = getCurrentVersionName(appCtx);
                 long latestCode = app.optLong("versionCode", 0L);
                 String latestName = app.optString("versionName", "");
-                String downloadUrl = app.optString("downloadUrl", "");
-                String notes = app.optString("notes", "");
+                String downloadUrl = app.optString("apkUrl", "");
+                if (downloadUrl.isEmpty()) downloadUrl = app.optString("downloadUrl", "");
+                String notes = app.optString("releaseNotes", "");
+                if (notes.isEmpty()) notes = app.optString("notes", "");
                 boolean available = latestCode > currentCode && !downloadUrl.isEmpty();
                 callback.onResult(new UpdateInfo(
                         available, currentCode, currentName, latestCode, latestName, downloadUrl, notes));

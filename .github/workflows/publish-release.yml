@@ -109,10 +109,13 @@ jobs:
           vn = os.environ["VN"]
           apk = os.environ["APK_NAME"]
           tag = f"{app_key}-v{vn}-b{vc}"
+          apk_url = f"https://github.com/{os.environ['RELEASES_REPO']}/releases/download/{tag}/{apk}"
           data[app_key] = {
               "versionCode": vc,
               "versionName": vn,
-              "downloadUrl": f"https://github.com/{os.environ['RELEASES_REPO']}/releases/download/{tag}/{apk}",
+              "apkUrl": apk_url,
+              "downloadUrl": apk_url,
+              "releaseNotes": os.environ["NOTES"],
               "notes": os.environ["NOTES"],
               "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
           }
