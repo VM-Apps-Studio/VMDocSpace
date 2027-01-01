@@ -56,21 +56,26 @@ async function drawPage(d){
     d.innerHTML="";d.append(c);
   }catch(e){if(myGen===gen)d.dataset.done=""}
 }
-export function zoomPdf(f,noScroll){
+export function zoomPdf(f,noScroll,cx,cy){
   if(!st.pdf)return;
-  const doc=$("doc");
-  const prevTop=scrollY,prevLeft=doc.scrollLeft,oldH=Math.max(1,doc.scrollHeight),oldScale=scale;
+  const doc=$("doc"),rect=doc.getBoundingClientRect();
+  const focusX=typeof cx==="number"?cx:innerWidth/2;
+  const focusY=typeof cy==="number"?cy:innerHeight*0.4;
+  const contentX=doc.scrollLeft+(focusX-rect.left);
+  const contentY=scrollY+(focusY-(rect.top+scrollY));
+  const oldScale=scale;
   const minS=Math.max(.35,fitScale*.6),maxS=Math.max(4,fitScale*4);
   scale=Math.max(minS,Math.min(maxS,scale*f));
   if(Math.abs(scale-oldScale)<0.005)return;
+  const r=scale/oldScale;
   layout(true);
   if(!noScroll){
-    const r=scale/oldScale;
-    const anchorY=prevTop+innerHeight*0.35;
-    const targetY=Math.max(0,anchorY*r-innerHeight*0.35);
+    const nRect=doc.getBoundingClientRect();
+    const newDocTop=nRect.top+scrollY;
+    const targetY=Math.max(0,newDocTop+contentY*r-focusY);
     scrollTo(0,targetY);
     if(doc.scrollWidth>doc.clientWidth){
-      doc.scrollLeft=Math.max(0,(prevLeft+doc.clientWidth/2)*r-doc.clientWidth/2);
+      doc.scrollLeft=Math.max(0,contentX*r-(focusX-nRect.left));
     }else{
       doc.scrollLeft=0;
     }

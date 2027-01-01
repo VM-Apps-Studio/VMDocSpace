@@ -489,3 +489,15 @@ body.editing .rprog,.focus .rprog{display:none}
 .upd-track i{display:block;height:100%;width:0%;border-radius:999px;background:var(--acc);transition:width .18s ease}
 .upd-acts{margin-top:6px}
 .upd-acts .btn{flex:1;min-height:42px;margin-top:0}
+
+/* ---------- v0.9.14 Drawer Scroll Lock, Compact Outline & Excel Proportional Zoom ---------- */
+body.drawer-open{overflow:hidden!important;overscroll-behavior:none;touch-action:none}
+.drawer{overscroll-behavior:contain;touch-action:pan-y;width:min(82vw,310px)}
+#tocL{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 8px calc(18px + env(safe-area-inset-bottom,0px))}
+#tocL .tg2{width:28px;height:36px}
+#tocL .tl{padding:7px 10px;min-height:36px;font-size:13.5px;line-height:1.35;border-radius:10px}
+#tocL .tr{margin-bottom:2px}
+#tocL .tr[data-top] .tl{font-weight:500}
+#tocL .tl.on{background:var(--accc);color:var(--acc);font-weight:600}
+.md .tw.big table{width:max-content;min-width:100%;font-size:calc(.9em*var(--tz,1))}
+.md .tw.big td,.md .tw.big th{white-space:nowrap!important;max-width:none!important;min-width:calc(88px*var(--tz,1))!important;padding:calc(7px*var(--tz,1)) calc(11px*var(--tz,1));word-break:keep-all}

@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.13";
+const VERSION="0.9.14";
 const FONTS={modern:'"Inter","Noto Sans Devanagari",system-ui,sans-serif',book:'"Literata","Noto Serif Devanagari",Georgia,serif',classic:'Georgia,"Mukta","Noto Serif Devanagari",serif'};
 const THEMES=[["sys","phone"],["light","sun"],["dark","moon"],["amoled","moon"]];
 const LICENSES=[["Capacitor","MIT"],["pdf.js","Apache-2.0"],["mammoth","BSD-2-Clause"],["SheetJS (xlsx 0.18.5)","Apache-2.0"],["JSZip","MIT or GPL-3.0"],["marked","MIT"],["highlight.js","BSD-3-Clause"],["DOMPurify","Apache-2.0 or MPL-2.0"],["CodeMirror 6","MIT"],["Inter, Noto Sans/Serif Devanagari, Literata, Mukta, JetBrains Mono","SIL Open Font License 1.1"]];
@@ -587,6 +587,7 @@ addEventListener("scroll",()=>{
 
 /* ---------- start ---------- */
 if(location.hash==="#reader")history.replaceState(null,"",location.pathname+location.search);
+new MutationObserver(()=>document.body.classList.toggle("drawer-open",!$("toc").hidden)).observe($("toc"),{attributes:true,attributeFilter:["hidden"]});
 applyUI();renderHome();initNative(openFiles);
 if(isNative()){addUpdateProgressListener(p=>{if(!p)return;const v=typeof p.percent==="number"?p.percent:-1;if(updUI&&v>=0){updUI.pct.textContent=v+"%";updUI.bar.style.width=v+"%";if(p.total>0)updUI.mb.textContent=`${fmtMb(p.downloaded)} / ${fmtMb(p.total)}`;if(v>=100){updUI.st.textContent=t("updReady");updUI.go.textContent=t("updBtnNow")}}}).catch(()=>{})}
 if(isNative())setTimeout(()=>runUpdateCheck(false),1500);
