@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.22";
+const VERSION="0.9.23";
 /* ---------- v0.9.16: Virtual Groups, SAF Path Decoder, Rich File Info & Undo Toast ---------- */
 const loadGroups=()=>{try{const a=JSON.parse(localStorage.getItem("vmgroups")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
 const saveGroups=a=>{try{localStorage.setItem("vmgroups",JSON.stringify(a))}catch(e){}};
@@ -273,13 +273,19 @@ const cmpRec=(x,y)=>{
 };
 function mkRowEl(r,inGroup){
   const isSel=selMode&&selIds.has(r.id);
+  const extTxt=esc(extOf(r.name).toUpperCase().slice(0,4));
+  const checkSvg=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   const li=document.createElement("li");li.className="row"+(inGroup?" in-grp":"")+(selMode?" sel-on":"")+(isSel?" selected":"");li.dataset.id=r.id;if(r.groupId)li.dataset.gid=r.groupId;
-  const chk=selMode?`<span class="fchk" role="checkbox" aria-checked="${isSel}">${isSel?"✓":""}</span>`:"";
   const pinTag=r.pin?`<span class="fpin" aria-hidden="true">📌</span>`:"";
   const starTag=r.fav?`<span class="fstar" aria-hidden="true">${ic("star",true)}</span>`:"";
-  li.innerHTML=`${chk}<button class="rb"><span class="ty">${esc(extOf(r.name).toUpperCase().slice(0,4))}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${pinTag}${starTag}${selMode?"":`<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`}`;
-  const toggleSel=()=>{if(selIds.has(r.id))selIds.delete(r.id);else selIds.add(r.id);const on=selIds.has(r.id);updateSelUI();li.classList.toggle("selected",on);const c=li.querySelector(".fchk");if(c){c.textContent=on?"✓":"";c.setAttribute("aria-checked",String(on))}};
-  const fchk=li.querySelector(".fchk");if(fchk)fchk.onclick=toggleSel;
+  li.innerHTML=`<button class="rb"><span class="ty" aria-hidden="true">${isSel?checkSvg:extTxt}</span><span class="rn">${esc(r.name)}</span><span class="rm">${fmtSize(r.size)}, ${fmtDate(r.opened)}</span></button>${pinTag}${starTag}<button class="ib mv" aria-label="${esc(t("more"))}">${ic("more")}</button>`;
+  const toggleSel=()=>{
+    if(selIds.has(r.id))selIds.delete(r.id);else selIds.add(r.id);
+    const on=selIds.has(r.id);
+    updateSelUI();
+    li.classList.toggle("selected",on);
+    const ty=li.querySelector(".ty");if(ty)ty.innerHTML=on?checkSvg:extTxt;
+  };
   li.querySelector(".rb").onclick=()=>{
     if(selMode){toggleSel();return}
     if(li.dataset.dragged)return;r.opened=Date.now();openRecord(r);
