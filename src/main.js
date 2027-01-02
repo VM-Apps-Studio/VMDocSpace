@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.20";
+const VERSION="0.9.21";
 /* ---------- v0.9.16: Virtual Groups, SAF Path Decoder, Rich File Info & Undo Toast ---------- */
 const loadGroups=()=>{try{const a=JSON.parse(localStorage.getItem("vmgroups")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
 const saveGroups=a=>{try{localStorage.setItem("vmgroups",JSON.stringify(a))}catch(e){}};
@@ -224,15 +224,15 @@ const matchFilt=r=>{
 function exitSelect(){selMode=false;selIds.clear();updateSelUI();renderHome()}
 function enterSelect(preId){selMode=true;selIds.clear();if(preId)selIds.add(preId);closeFab();closeHomeSearch(true);updateSelUI();renderHome()}
 function updateSelUI(){
-  const norm=$("recHeadNorm"),bar=$("selBar"),dock=$("selDock"),fab=$("fabBtn");
-  if(!norm||!bar)return;
-  norm.hidden=selMode;bar.hidden=!selMode;
-  if(dock)dock.hidden=!selMode;
+  const hbMain=$("hbMain"),hbSel=$("hbSel"),fab=$("fabBtn");
+  if(!hbMain||!hbSel)return;
+  hbMain.hidden=selMode;hbSel.hidden=!selMode;
   if(fab)fab.hidden=selMode;
   if(!selMode)return;
-  $("selCnt").textContent=`${selIds.size} ${t("selectedN")}`;
+  $("selCnt").textContent=String(selIds.size);
   const allOn=lastRecIds.length>0&&lastRecIds.every(id=>selIds.has(id));
-  $("selAllBtn").textContent=t(allOn?"deselAll":"selAll");
+  $("selAllBtn").classList.toggle("on",allOn);
+  $("selAllBtn").setAttribute("aria-pressed",String(allOn));
   const has=selIds.size>0;
   $("selPinBtn").disabled=!has;$("selGrpBtn").disabled=!has;$("selDelBtn").disabled=!has;
 }
@@ -289,18 +289,20 @@ function mkRowEl(r,inGroup){
   return li;
 }
 function attachDrag(el,kind,item){
-  let timer=0,dragging=false,sy=0,sx=0,target=null,mode="";
+  let timer=0,dragging=false,moved=false,sy=0,sx=0,target=null,mode="";
   const clearHints=()=>document.querySelectorAll(".drag-over,.drag-merge,.drag-before,.drag-after").forEach(x=>x.classList.remove("drag-over","drag-merge","drag-before","drag-after"));
   el.addEventListener("pointerdown",e=>{
     if(e.target.closest(".mv,.gmv"))return;
-    sy=e.clientY;sx=e.clientX;dragging=false;delete el.dataset.dragged;
+    sy=e.clientY;sx=e.clientX;dragging=false;moved=false;delete el.dataset.dragged;
     timer=setTimeout(()=>{
       dragging=true;el.dataset.dragged="1";el.classList.add("dragging");
       try{navigator.vibrate&&navigator.vibrate(25)}catch(err){}
-    },320);
+    },340);
   });
   el.addEventListener("pointermove",e=>{
-    if(!dragging){if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)clearTimeout(timer);return}
+    const dist=Math.hypot(e.clientX-sx,e.clientY-sy);
+    if(!dragging){if(dist>10)clearTimeout(timer);return}
+    if(dist>10)moved=true;
     e.preventDefault();
     clearHints();
     el.style.pointerEvents="none";
@@ -324,6 +326,8 @@ function attachDrag(el,kind,item){
     if(!dragging)return;
     dragging=false;el.classList.remove("dragging");clearHints();
     const tgt=target,md=mode;target=null;mode="";
+    // Stationary long-press on a file -> enter Selection Mode with that file checked!
+    if(kind==="file"&&!moved&&!tgt){enterSelect(item.id);return}
     if(!tgt)return;
     if(kind==="group"){
       const gs=loadGroups().sort((a,b)=>(a.order??0)-(b.order??0));
@@ -681,7 +685,7 @@ $("fabOpen").onclick=triggerOpen;
 $("fabNew").onclick=()=>{closeFab();newFile()};
 $("file").onchange=e=>{const l=[...e.target.files];e.target.value="";openFiles(l)};
 const closeHomeSearch=(skipRender=false)=>{
-  $("hbMain").hidden=false;$("hSearchWrap").hidden=true;$("homeSearchBtn").setAttribute("aria-expanded","false");
+  $("hbMain").hidden=selMode;$("hSearchWrap").hidden=true;$("homeSearchBtn").setAttribute("aria-expanded","false");
   if(hQ){$("hfq").value="";$("hfqClear").hidden=true;hQ="";if(!skipRender)renderHome()}
 };
 $("homeSearchBtn").onclick=()=>{
@@ -700,7 +704,6 @@ const openSortSheet=()=>openSheet(t("sortBy"),b=>{
   });
 });
 $("sortBtn").onclick=()=>{closeFab();openSortSheet()};
-$("selToggleBtn").onclick=()=>enterSelect();
 $("selCancelBtn").onclick=exitSelect;
 $("selAllBtn").onclick=()=>{
   const allOn=lastRecIds.length>0&&lastRecIds.every(id=>selIds.has(id));
