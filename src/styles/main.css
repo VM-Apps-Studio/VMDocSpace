@@ -468,7 +468,7 @@ body.editing .rprog,.focus .rprog{display:none}
 
 /* ---------- v0.9.13 Inline Search, Soft Centered FAB, Clean Settings & Update Progress Dialog ---------- */
 .homebar{display:block;min-height:0;padding:calc(10px + env(safe-area-inset-top,0px)) 0 4px}
-.hb-main,.hb-search{display:flex;align-items:center;gap:8px;min-height:44px}
+.hb-main,.hb-search{display:flex;align-items:center;gap:8px;height:44px;box-sizing:border-box}
 .hb-main{justify-content:space-between}
 .hb-search .ib{min-width:36px;height:36px;padding:0;color:var(--ink);flex:none}
 .hb-search .swrap{height:38px;flex:1}
@@ -529,11 +529,11 @@ body.drawer-open{overflow:hidden!important;overscroll-behavior:none;touch-action
 .info .btn{margin-top:12px}
 
 /* ---------- v0.9.21 Top Contextual Action Bar (Material 3) & Unified Long-Press ---------- */
-.hb-sel{display:flex;align-items:center;gap:4px;width:100%;min-height:48px}
+.hb-sel{display:flex;align-items:center;gap:4px;width:100%;height:44px;box-sizing:border-box}
 .hb-sel[hidden]{display:none!important}
 .hb-sel-cnt{flex:1;min-width:0;font:600 18px/1.2 var(--ui);color:var(--ink);padding-left:4px;white-space:nowrap}
-.hb-sel .ib{min-width:38px;height:38px;padding:0;border-radius:50%;color:var(--ink)}
-.hb-sel .ib svg{width:21px;height:21px}
+.hb-sel .ib{min-width:36px;height:36px;padding:0;border-radius:50%;color:var(--ink)}
+.hb-sel .ib svg{width:20px;height:20px}
 .hb-sel .ib:disabled{opacity:.38}
 .hb-sel .ib.on{color:var(--acc);background:var(--accc)}
 .hb-sel .ib.sel-del{color:#f28b82}

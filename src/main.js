@@ -23,7 +23,7 @@ import {createOfficeEditor} from "./editor/office-edit.js";
 import {showFolders} from "./folders.js";
 import {initPinch,resetTz} from "./pinch.js";
 
-const VERSION="0.9.21";
+const VERSION="0.9.22";
 /* ---------- v0.9.16: Virtual Groups, SAF Path Decoder, Rich File Info & Undo Toast ---------- */
 const loadGroups=()=>{try{const a=JSON.parse(localStorage.getItem("vmgroups")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}};
 const saveGroups=a=>{try{localStorage.setItem("vmgroups",JSON.stringify(a))}catch(e){}};
@@ -249,7 +249,7 @@ function openRowMenu(r){
     b.className="menu";
     const add=(icon,label,fn,fill)=>{const o=document.createElement("button");o.className="opt";o.innerHTML=`<span class="icb">${ic(icon,fill)}</span><span>${esc(label)}</span>`;o.onclick=()=>{closeSheet();fn()};b.append(o)};
     add("star",t(r.fav?"unfav":"star"),async()=>{r.fav=!r.fav;try{await dbPut(toDb(r))}catch(e){}renderHome()},r.fav);
-    add("up",t(r.pin?"unpin":"pin"),async()=>{r.pin=!r.pin;try{await dbPut(toDb(r))}catch(e){}renderHome()});
+    add("pin",t(r.pin?"unpin":"pin"),async()=>{r.pin=!r.pin;try{await dbPut(toDb(r))}catch(e){}renderHome()});
     add("check",t("selFiles"),()=>enterSelect(r.id));
     add("info",t("fileInfo"),()=>renderRichInfo(r,false));
     add("trash",t("remove"),async()=>{
